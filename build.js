@@ -600,7 +600,7 @@ const ccdvQuestionsSchemas = [
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: 'CCDV-F Practice Questions',
-    description: '400 Claude Certified Developer (CCDV-F) practice questions across all eight exam domains, every answer explained, plus a 53-question mock exam. Try 10 free.',
+    description: '500 Claude Certified Developer (CCDV-F) practice questions across all eight exam domains, every answer explained, plus a 70-question mock exam. Try 10 free.',
     url: BASE + '/ccdv-f-practice-questions/',
     isPartOf: { '@type': 'WebSite', name: schema.course.provider, url: BASE }
   },
@@ -611,7 +611,7 @@ const ccdvQuestionsSchemas = [
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: "How many questions are in the CCDV-F practice bank?",
-        acceptedAnswer: { '@type': 'Answer', text: "400 scenario-based questions across the eight domains in Section 6 of the exam guide (CCDV-F), weighted like the guide, including multiple-response items that state how many answers to select." } },
+        acceptedAnswer: { '@type': 'Answer', text: "500 scenario-based questions across the eight domains in Section 5 of the exam guide (CCDV-F), version 1.1, including items that state how many answers to select. The full mock exam is drawn at the guide's domain weights." } },
       { '@type': 'Question', name: "How is it different from the CCAR-F practice bank?",
         acceptedAnswer: { '@type': 'Answer', text: "They prepare for different exams. CCAR-F follows the five Architect domains; CCDV-F follows the eight Developer domains, from the API and SDKs to agents, tools, security and model selection. The CCDV-F questions were written separately for the developer guide." } },
       { '@type': 'Question', name: "What do the explanations cover?",
