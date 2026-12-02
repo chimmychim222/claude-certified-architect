@@ -1174,11 +1174,11 @@ function initAuthListener() {
 // swapped for the CCDV-F copy below and restored from a snapshot when the
 // Architect tab comes back. Nothing here runs before the launch.
 const CCDV_CARD_HTML = {
-  'card-quick': '<div class="icon">⚡</div><h3>Quick Sprint <span class="lock-badge unlocked">FREE</span></h3><p><span class="when-free">A fast 10-question drill. Free accounts draw from a 28-question sample of the CCDV-F bank; enrolled accounts draw from all 500.</span><span class="when-enrolled">A fast 10-question drill drawn from the full 500-question CCDV-F bank. Great for daily practice.</span></p><div class="meta"><span>10 Questions</span><span>23 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'quick\', \'ccdv\')">Start Sprint</button>',
-  'card-focused': '<div class="icon">🔥</div><h3>Focused Session <span class="lock-badge unlocked">5 FREE</span></h3><p><span class="when-free">A timed 20-question session from all 500 CCDV-F questions. The first five are free and come from the 28-question sample.</span><span class="when-enrolled">A timed 20-question session drawn from the full 500-question CCDV-F bank.</span></p><div class="meta"><span>20 Questions</span><span>46 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'focused\', \'ccdv\')">Start Session</button>',
-  'card-deep': '<div class="icon">🎯</div><h3>Deep Practice <span class="lock-badge">LOCKED</span></h3><p>A 30-question session drawn from all 500 questions across the eight domains, in one sitting.</p><div class="meta"><span>30 Questions</span><span>68 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'deep\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
-  'card-domain': '<div class="icon">📊</div><h3>Domain Drill <span class="lock-badge">LOCKED</span></h3><p>Practice one domain at a time: up to 20 questions, or the whole domain where it is smaller. Timed at the exam\'s own pace.</p><div class="meta"><span id="domain-drill-meta">20 Questions</span><span id="domain-drill-minutes">46 Minutes</span></div><select id="domain-drill-select" aria-label="Choose an exam domain to drill" onchange="updateDomainDrillMeta()"></select><button class="btn-primary btn-sm" onclick="startDomainDrill()">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
-  'card-full': '<div class="icon">🏆</div><h3>Full Mock Exam <span class="lock-badge">LOCKED</span></h3><p>53 questions in 120 minutes, drawn fresh each attempt at the guide\'s domain weights: 17 Applications, 9 Model Selection, 8 Agents, 6 Prompt and Context, 6 Tools, 4 Security, 2 Claude Code, 1 Eval.</p><div class="meta"><span>53 Questions</span><span>120 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'full\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>'
+  'card-quick': '<div class="icon">⚡</div><h3>Quick Sprint <span class="lock-badge unlocked">FREE</span></h3><p><span class="when-free">A fast 10-question drill. Free accounts draw from a 28-question sample of the CCDV-F bank; enrolled accounts draw from all 500.</span><span class="when-enrolled">A fast 10-question drill drawn from the full 500-question CCDV-F bank. Great for daily practice.</span></p><div class="meta"><span>10 Questions</span><span>18 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'quick\', \'ccdv\')">Start Sprint</button>',
+  'card-focused': '<div class="icon">🔥</div><h3>Focused Session <span class="lock-badge unlocked">5 FREE</span></h3><p><span class="when-free">A timed 20-question session from all 500 CCDV-F questions. The first five are free and come from the 28-question sample.</span><span class="when-enrolled">A timed 20-question session drawn from the full 500-question CCDV-F bank.</span></p><div class="meta"><span>20 Questions</span><span>35 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'focused\', \'ccdv\')">Start Session</button>',
+  'card-deep': '<div class="icon">🎯</div><h3>Deep Practice <span class="lock-badge">LOCKED</span></h3><p>A 30-question session drawn from all 500 questions across the eight domains, in one sitting.</p><div class="meta"><span>30 Questions</span><span>52 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'deep\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
+  'card-domain': '<div class="icon">📊</div><h3>Domain Drill <span class="lock-badge">LOCKED</span></h3><p>Practice one domain at a time: up to 20 questions, or the whole domain where it is smaller. Timed at the exam\'s own pace.</p><div class="meta"><span id="domain-drill-meta">20 Questions</span><span id="domain-drill-minutes">35 Minutes</span></div><select id="domain-drill-select" aria-label="Choose an exam domain to drill" onchange="updateDomainDrillMeta()"></select><button class="btn-primary btn-sm" onclick="startDomainDrill()">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
+  'card-full': '<div class="icon">🏆</div><h3>Full Mock Exam <span class="lock-badge">LOCKED</span></h3><p>70 questions in 120 minutes, drawn fresh each attempt at the domain weights of exam guide version 1.1, used for exams from December 7, 2026: 14 Applications, 12 Agents, 10 Prompt and Context, 8 Model Selection, 7 Eval, 7 Tools, 6 Claude Code, 6 Security. All 70 count toward your practice score; the exam itself scores 60 of its 70 items.</p><div class="meta"><span>70 Questions</span><span>120 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'full\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>'
 };
 const DASH_CARD_IDS = ['card-quick', 'card-focused', 'card-deep', 'card-domain', 'card-full'];
 let dashOriginal = null;        // {id: innerHTML} snapshot of the shipped CCAR-F cards, taken before the first swap
@@ -1234,10 +1234,10 @@ function renderDashProductTabs() {
   if (p === 'ccdv') {
     if (!owns('ccdv')) {
       html += owns('ccar')
-        ? '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCAR-F</div><h3>Add the developer exam to your prep</h3><p>500 more scenario-based questions across the eight CCDV-F domains, each explaining the correct answer and why every other option is wrong, plus a 53-question mock exam drawn fresh each attempt. It sits in this same dashboard, next to your CCAR-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccdv\')">Add CCDV-F: $50</button><p class="fine">Your CCAR-F price: $50 instead of $69, so both banks total $99. 10-day money-back guarantee.</p></div>'
+        ? '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCAR-F</div><h3>Add the developer exam to your prep</h3><p>500 more scenario-based questions across the eight CCDV-F domains, each explaining the correct answer and why every other option is wrong, plus a 70-question mock exam drawn fresh each attempt. It sits in this same dashboard, next to your CCAR-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccdv\')">Add CCDV-F: $50</button><p class="fine">Your CCAR-F price: $50 instead of $69, so both banks total $99. 10-day money-back guarantee.</p></div>'
         : '';
     }
-    html += '<div class="dash-exam-strip"><span><b>53</b>items</span><span><b>120</b>minutes</span><span><b>MC + MR</b>multiple-choice and multiple-response</span><span><b>Scaled 720</b>to pass</span><span><b>8</b>domains</span><span class="strip-note">Section 5 of the exam guide (CCDV-F).' + (owns('ccdv') ? '' : ' Not sure which to start with? Try a free 10-question CCDV-F sprint and see the question style first.') + '</span></div>';
+    html += '<div class="dash-exam-strip"><span><b>70</b>items, 60 scored</span><span><b>120</b>minutes</span><span><b>Multiple choice</b>each item states how many to select</span><span><b>Scaled 720</b>to pass</span><span><b>8</b>domains</span><span class="strip-note">Section 4 of the exam guide (CCDV-F), version 1.1, for exams from December 7, 2026. Before December 7 the exam has 53 items.' + (owns('ccdv') ? '' : ' Not sure which to start with? Try a free 10-question CCDV-F sprint and see the question style first.') + '</span></div>';
   } else if (!owns('ccar') && owns('ccdv')) {
     html += '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCDV-F</div><h3>Add the architect exam to your prep</h3><p>500 scenario-based questions across the five CCAR-F domains, every one with a written explanation, a 60-question practice exam at the guide\'s weights and five lesson modules. It sits in this same dashboard, next to your CCDV-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccar\')">Add CCAR-F: $30</button><p class="fine">Your CCDV-F price: $30 instead of $49, so both banks total $99. 10-day money-back guarantee.</p></div>';
   }
@@ -3262,31 +3262,34 @@ const DOMAIN_DRILL_MINUTES   = 40;   // matches Focused Session's 20q / 40m shap
 
 // ── B3: CCDV-F domains and the product table ─────────────────────────────────
 // Keys are the bank's d field (Firestore bank_ccdv, private repo
-// cca-question-banks/ccdv-f). Weights are the Section 6 figures of the CCDV-F
-// exam guide; domainQuota(53) over them gives 17/9/8/6/6/4/2/1 by largest
+// cca-question-banks/ccdv-f). Weights are the Section 5 figures of the CCDV-F
+// exam guide version 1.1 (exams from December 7, 2026; switched 3 Dec 2026):
+// domainQuota(70) over them gives 12/14/6/7/8/10/6/7 in guide order by largest
 // remainder. Guide order (dn 1 to 8) for the mastery grid; the drill picker
-// sorts by weight.
+// sorts by weight. The Domain 8 KEY stays 'Tools and MCPs': it is the bank's d
+// field and every saved attempt carries it. Only the label follows the v1.1
+// guide, which prints "Tools and MCP".
 const CCDV_DOMAINS = [
-  { key: 'Agents and Workflows',              label: 'Agents and Workflows',              weight: 14.7, slug: 'ccdv-agents'       },
-  { key: 'Applications and Integration',      label: 'Applications and Integration',      weight: 33.1, slug: 'ccdv-applications' },
-  { key: 'Claude Code',                       label: 'Claude Code',                       weight: 3.1,  slug: 'ccdv-claude-code'  },
-  { key: 'Eval, Testing, and Debugging',      label: 'Eval, Testing, and Debugging',      weight: 2.6,  slug: 'ccdv-eval'         },
-  { key: 'Model Selection and Optimization',  label: 'Model Selection and Optimization',  weight: 16.8, slug: 'ccdv-models'       },
-  { key: 'Prompt and Context Engineering',    label: 'Prompt and Context Engineering',    weight: 11.0, slug: 'ccdv-prompt'       },
-  { key: 'Security and Safety',               label: 'Security and Safety',               weight: 8.1,  slug: 'ccdv-security'     },
-  { key: 'Tools and MCPs',                    label: 'Tools and MCPs',                    weight: 10.6, slug: 'ccdv-tools'        },
+  { key: 'Agents and Workflows',              label: 'Agents and Workflows',              weight: 17,   slug: 'ccdv-agents'       },
+  { key: 'Applications and Integration',      label: 'Applications and Integration',      weight: 20,   slug: 'ccdv-applications' },
+  { key: 'Claude Code',                       label: 'Claude Code',                       weight: 8,    slug: 'ccdv-claude-code'  },
+  { key: 'Eval, Testing, and Debugging',      label: 'Eval, Testing, and Debugging',      weight: 10,   slug: 'ccdv-eval'         },
+  { key: 'Model Selection and Optimization',  label: 'Model Selection and Optimization',  weight: 12,   slug: 'ccdv-models'       },
+  { key: 'Prompt and Context Engineering',    label: 'Prompt and Context Engineering',    weight: 15,   slug: 'ccdv-prompt'       },
+  { key: 'Security and Safety',               label: 'Security and Safety',               weight: 8,    slug: 'ccdv-security'     },
+  { key: 'Tools and MCPs',                    label: 'Tools and MCP',                     weight: 10,   slug: 'ccdv-tools'        },
 ];
 const CCDV_DRILL_DOMAINS = CCDV_DOMAINS.slice().sort((a, b) => b.weight - a.weight);
-// Test shapes per product. CCDV-F is timed at the exam's own pace (120 minutes
-// for 53 items, 2.26 min per item): 23, 46 and 68 minutes; a drill scales with
-// its count. CCAR-F keeps its shipped shapes.
+// Test shapes per product. CCDV-F is timed at the exam's own pace under guide
+// version 1.1 (120 minutes for 70 items, 1.71 min per item, rounded up): 18, 35
+// and 52 minutes; a drill scales with its count. CCAR-F keeps its shipped shapes.
 const PRODUCTS = {
   ccar: { code: 'ccar', short: 'CCAR-F', items: 500, pass: 720, domains: PROGRESS_DOMAINS, drillDomains: DOMAIN_DRILL_DOMAINS, lessons: true,
           modes: { quick: { name: 'Quick Sprint', questions: 10, minutes: 20 }, focused: { name: 'Focused Session', questions: 20, minutes: 40 }, deep: { name: 'Deep Practice', questions: 30, minutes: 60 }, full: { name: 'Full Certification Exam', questions: 60, minutes: 120 } },
           drillMinutes: function () { return DOMAIN_DRILL_MINUTES; } },
   ccdv: { code: 'ccdv', short: 'CCDV-F', items: 500, pass: 720, domains: CCDV_DOMAINS, drillDomains: CCDV_DRILL_DOMAINS, lessons: false,
-          modes: { quick: { name: 'Quick Sprint', questions: 10, minutes: 23 }, focused: { name: 'Focused Session', questions: 20, minutes: 46 }, deep: { name: 'Deep Practice', questions: 30, minutes: 68 }, full: { name: 'Full Mock Exam', questions: 53, minutes: 120 } },
-          drillMinutes: function (q) { return Math.ceil(q * 120 / 53); } },
+          modes: { quick: { name: 'Quick Sprint', questions: 10, minutes: 18 }, focused: { name: 'Focused Session', questions: 20, minutes: 35 }, deep: { name: 'Deep Practice', questions: 30, minutes: 52 }, full: { name: 'Full Mock Exam', questions: 70, minutes: 120 } },
+          drillMinutes: function (q) { return Math.ceil(q * 120 / 70); } },
 };
 function productDef(product) { return PRODUCTS[product] || PRODUCTS.ccar; }
 CCDV_DOMAINS.forEach(d => { PROGRESS_TYPE_LABELS['domain-' + d.slug] = d.label + ' Drill'; });
@@ -3490,7 +3493,7 @@ function renderProgress(attempts, product) {
   // (B3) The readiness sentence names the exam shown. index.html ships the
   // CCAR-F wording ("The official CCA exam uses a scaled 720 / 1,000 passing
   // standard ..."); on the Developer view the exam name becomes CCDV-F, whose
-  // guide (Section 5) states the same 100 to 1,000 scale and 720 pass mark.
+  // guide (Section 4 in version 1.1) states the same 100 to 1,000 scale and 720 pass mark.
   // Only the name changes; the Architect view keeps the shipped text.
   {
     const noteEl = document.getElementById('readiness-coverage-note');
@@ -4614,7 +4617,7 @@ function showFocusedPaywall() {
     <div class="q-paywall">
       <div class="q-paywall-icon">🔓</div>
       <h2>You've seen the first 5. Unlock all 500 CCDV-F questions and timed exams for ${owns('ccar') ? '$50' : '$69'}</h2>
-      <p>All 500 scenario-based questions across the eight CCDV-F domains, five timed modes including the 53-question mock exam, each explaining the correct answer and why every other option is wrong.</p>
+      <p>All 500 scenario-based questions across the eight CCDV-F domains, five timed modes including the 70-question mock exam, each explaining the correct answer and why every other option is wrong.</p>
       <button class="btn-primary" onclick="openPaymentModal('ccdv')">${label}</button>
       <div class="q-paywall-sub">One-time payment · Lifetime access · 10-day money-back guarantee</div>
     </div>`;
