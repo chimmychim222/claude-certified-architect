@@ -223,7 +223,7 @@ function applyProductClaims(claims) {
   if (ownsAny()) clearPaidFlag();
   try { if (ownsAny()) localStorage.setItem('cca_products', owns('ccar') && owns('ccdv') ? 'both' : owns('ccdv') ? 'ccdv' : 'ccar'); else localStorage.removeItem('cca_products'); } catch (e) {}
 }
-function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} }
+function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} try { renderSeenLine(null); } catch (e) {} }
 // The dashboard and the progress view show one product at a time.
 let activeProduct = 'ccar';
 function productOf(x) { return (ccdvLive() && x === 'ccdv') ? 'ccdv' : 'ccar'; }
@@ -3707,6 +3707,7 @@ async function loadProgress() {
   const contentEl = document.getElementById('progress-content');
   if (!emptyEl || !contentEl) return;
   if (!currentUser || !ownsAny()) {
+    renderSeenLine(null);
     emptyEl.style.display = 'block';
     contentEl.style.display = 'none';
     return;
@@ -3717,6 +3718,7 @@ async function loadProgress() {
   if (ccdvLive() && !owns(activeProduct)) activeProduct = owns('ccdv') ? 'ccdv' : 'ccar';
   const product = ccdvLive() ? activeProduct : 'ccar';
   renderProgressProductTabs();
+  renderSeenLine(product);   // the "questions seen" line; never awaited, never touches the view below
   try {
     await ensureFirestore();
     const fs = window.__fs;
@@ -3749,6 +3751,37 @@ async function loadProgress() {
     emptyEl.style.display = 'block';
     contentEl.style.display = 'none';
   }
+}
+
+// (Dec 2026) The "questions seen" line above the progress view, read from the
+// seen record of UNSEEN FIRST: how many of the bank's questions the signed-in
+// owner has answered in the current pass through the bank. One line of text,
+// placed just above the empty state so it shows with or without attempts.
+// Shown only to an owner of `product` and only once a question has been
+// answered; removed in every other case (signed out, not an owner, no usable
+// record). It reads the record the dashboard already loaded and changes
+// nothing else in the view.
+function renderSeenLine(product) {
+  const drop = function () { const el = document.getElementById('progress-seen-line'); if (el) el.remove(); };
+  try {
+    const anchor = document.getElementById('progress-empty');
+    if (!anchor || !product || !SEEN_ENABLED || !currentUser || !owns(product)) { drop(); return; }
+    const uid = currentUser.uid, tag = uid + ':' + product;
+    const cur = document.getElementById('progress-seen-line');
+    if (cur && cur.getAttribute('data-for') !== tag) drop();   // another product or account: never show its number meanwhile
+    loadSeen(product).then(function (st) {
+      // The view may have moved on (other tab, sign-out) while the record loaded.
+      if (!currentUser || currentUser.uid !== uid || !owns(product) || (ccdvLive() ? activeProduct : 'ccar') !== product) return;
+      const def = productDef(product), total = def.items;
+      const pass = st ? (st.bankPass || 0) : 0, n = st ? Math.min(st.bank.size, total) : 0;
+      if (!st || (!st.server && !seenHasAny(st)) || (n === 0 && pass === 0)) { drop(); return; }
+      let el = document.getElementById('progress-seen-line');
+      if (!el) { el = document.createElement('p'); el.id = 'progress-seen-line'; el.style.cssText = 'margin:0 0 20px;font-size:.92rem;color:var(--text2)'; }
+      el.setAttribute('data-for', tag);
+      el.textContent = def.short + ' questions seen: ' + (pass > 0 ? 'all ' + total + '. Round ' + (pass + 1) + ': ' : '') + n + ' of ' + total;
+      if (el.nextSibling !== anchor || el.parentNode !== anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+    }).catch(function () {});
+  } catch (e) { drop(); }
 }
 
 // (B3) Product tabs above the progress view, mirroring the dashboard's.
