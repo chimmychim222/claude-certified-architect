@@ -223,7 +223,7 @@ function applyProductClaims(claims) {
   if (ownsAny()) clearPaidFlag();
   try { if (ownsAny()) localStorage.setItem('cca_products', owns('ccar') && owns('ccdv') ? 'both' : owns('ccdv') ? 'ccdv' : 'ccar'); else localStorage.removeItem('cca_products'); } catch (e) {}
 }
-function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; }
+function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} }
 // The dashboard and the progress view show one product at a time.
 let activeProduct = 'ccar';
 function productOf(x) { return (ccdvLive() && x === 'ccdv') ? 'ccdv' : 'ccar'; }
@@ -708,6 +708,315 @@ function showBankLoadError(type, product) {
   box.style.display = '';
 }
 function hideBankLoadError() { const box = document.getElementById('bank-load-error'); if (box) box.style.display = 'none'; }
+
+// ═══════════════════════════════════════
+// UNSEEN FIRST (Dec 2026)
+// ═══════════════════════════════════════
+// A buyer's paid draws prefer the questions that buyer has not answered yet,
+// so the 500 items of a bank are met once before any of them comes back. The
+// free surfaces (the logged-out Quick Sprint and Focused preview) are not part
+// of this: they never reach any function below.
+//
+// What is kept, per account and per product (a bundle owner has two records):
+//   bank  the item numbers (the bank's own i field) answered in the current
+//         pass through the whole bank. Quick Sprint, Focused Session and Deep
+//         Practice draw against it. It starts again only when every item of
+//         the bank has been answered.
+//   dom   the same, per domain. A domain drill and each domain's seats in the
+//         full exam draw against it, so the exam keeps its exact quota and
+//         prefers unseen items inside every domain. A domain starts again only
+//         when every item of that domain has been answered.
+// An item counts as seen when the buyer ANSWERS it in an attempt, whether or
+// not the attempt is submitted; an item that was only displayed does not count.
+//
+// Where: Firestore users/{uid}/attempts/seen-<product> (kind: 'seen'; no
+// takenAt and no domainScores, so the Progress query never returns it, and
+// loadProgress() skips it by id and by kind as well), with a copy in this
+// browser (localStorage cca_seen_<product>_<uid>) that is written at every
+// answer. The two are merged pool by pool at load: the copy on the later pass
+// wins, and on the same pass the two lists are joined. A record this page has
+// not read is never replaced: it is read and merged first.
+//
+// Safety: nothing here can stop a test from starting. A test start waits for
+// the record at most SEEN_WAIT_MS after the bank is ready. If the record
+// cannot be read, the browser copy is used; if there is none, or the new draw
+// returns a wrong count, a duplicate or an item from the wrong pool, startTest
+// runs the plain random draw it has always run. Each such case sends ONE GA4
+// event, seen_fallback (reason, product, mode, used). SEEN_ENABLED = false
+// turns the whole block off.
+const SEEN_ENABLED = true;
+const SEEN_WAIT_MS = 1500;          // longest a test start waits for the record once the bank is ready
+const SEEN_READ_TIMEOUT_MS = 6000;  // one read of the record
+const SEEN_MAX_IDS = 5000;          // a stored list longer than this is not ours: read as empty
+const seenStates = {};              // uid:product -> state, for this page
+const seenLoads = {};               // uid:product -> Promise<state>: one Firestore read per page and product
+
+function seenFallback(reason, product, mode, used) {
+  try { if (typeof gtag !== 'undefined') gtag('event', 'seen_fallback', { reason: String(reason || 'unknown').slice(0, 40), product: product || 'ccar', mode: String(mode || 'none').slice(0, 40), used: used || 'random' }); } catch (e) {}
+  try { window.__seenFallback = { reason: String(reason || 'unknown'), product: product || 'ccar', mode: String(mode || 'none'), used: used || 'random', n: ((window.__seenFallback && window.__seenFallback.n) || 0) + 1 }; } catch (e) {}
+}
+function seenKey(uid, product) { return uid + ':' + product; }
+function seenLocalKey(uid, product) { return 'cca_seen_' + product + '_' + uid; }
+function seenDocId(product) { return 'seen-' + product; }
+function seenRef(uid, product) { return window.__fs.doc(db, 'users', uid, 'attempts', seenDocId(product)); }
+// The name a domain is stored under: its drill slug (a name, never a position).
+function seenDomainSlug(product, key) {
+  const list = product === 'ccdv' ? CCDV_DOMAINS : DOMAIN_DRILL_DOMAINS;
+  const d = list.find(function (x) { return x.key === key; });
+  return d ? d.slug : String(key);
+}
+function seenIdList(v) {
+  const out = [];
+  if (!Array.isArray(v) || v.length > SEEN_MAX_IDS) return out;
+  v.forEach(function (n) { if (typeof n === 'number' && isFinite(n) && n >= 0 && Math.floor(n) === n) out.push(n); });
+  return out;
+}
+function seenPassNo(v) { return (typeof v === 'number' && isFinite(v) && v > 0) ? Math.floor(v) : 0; }
+// A stored record (Firestore data or the parsed browser copy) as sets. Anything
+// missing or malformed reads as empty; it never throws.
+function seenParse(raw) {
+  const out = { bank: new Set(), bankPass: 0, dom: {}, domPass: {} };
+  if (!raw || typeof raw !== 'object') return out;
+  seenIdList(raw.bank).forEach(function (n) { out.bank.add(n); });
+  out.bankPass = seenPassNo(raw.bankPass);
+  const dom = (raw.dom && typeof raw.dom === 'object' && !Array.isArray(raw.dom)) ? raw.dom : {};
+  Object.keys(dom).slice(0, 40).forEach(function (slug) { out.dom[slug] = new Set(seenIdList(dom[slug])); });
+  const dp = (raw.domPass && typeof raw.domPass === 'object' && !Array.isArray(raw.domPass)) ? raw.domPass : {};
+  Object.keys(dp).slice(0, 40).forEach(function (slug) { out.domPass[slug] = seenPassNo(dp[slug]); });
+  return out;
+}
+// The state as plain data, in a fixed order (empty lists and zero passes left out), for storing and for comparing.
+function seenPlain(st) {
+  const num = function (a, b) { return a - b; };
+  const dom = {}, domPass = {};
+  Object.keys(st.dom).sort().forEach(function (slug) { if (st.dom[slug] && st.dom[slug].size) dom[slug] = Array.from(st.dom[slug]).sort(num); });
+  Object.keys(st.domPass).sort().forEach(function (slug) { if (st.domPass[slug] > 0) domPass[slug] = st.domPass[slug]; });
+  return { v: 1, bank: Array.from(st.bank).sort(num), bankPass: st.bankPass || 0, dom: dom, domPass: domPass };
+}
+// Merges `other` into `st`, pool by pool: the copy on the later pass wins; on
+// the same pass the two lists are joined.
+function seenMergeInto(st, other) {
+  if (other.bankPass > st.bankPass) { st.bank = new Set(other.bank); st.bankPass = other.bankPass; }
+  else if (other.bankPass === st.bankPass) other.bank.forEach(function (n) { st.bank.add(n); });
+  const slugs = {};
+  Object.keys(other.dom).concat(Object.keys(other.domPass)).forEach(function (s) { slugs[s] = 1; });
+  Object.keys(slugs).forEach(function (slug) {
+    const op = other.domPass[slug] || 0, sp = st.domPass[slug] || 0, os = other.dom[slug] || new Set();
+    if (op > sp) { st.dom[slug] = new Set(os); st.domPass[slug] = op; }
+    else if (op === sp) { if (!st.dom[slug]) st.dom[slug] = new Set(); os.forEach(function (n) { st.dom[slug].add(n); }); }
+  });
+}
+function seenHasAny(st) {
+  if (st.bank.size || st.bankPass) return true;
+  return Object.keys(st.dom).some(function (s) { return st.dom[s] && st.dom[s].size; }) || Object.keys(st.domPass).some(function (s) { return st.domPass[s] > 0; });
+}
+function seenLocalRead(uid, product) {
+  try { const s = localStorage.getItem(seenLocalKey(uid, product)); return s ? seenParse(JSON.parse(s)) : null; } catch (e) { return null; }
+}
+function seenLocalWrite(st) {
+  try { localStorage.setItem(seenLocalKey(st.uid, st.product), JSON.stringify(seenPlain(st))); return true; } catch (e) { return false; }
+}
+// The state of one account and product for this page, seeded from the browser copy.
+function seenStateFor(uid, product) {
+  const k = seenKey(uid, product);
+  if (!seenStates[k]) {
+    const st = { uid: uid, product: product, bank: new Set(), bankPass: 0, dom: {}, domPass: {}, server: false, dirty: false, rev: 0 };
+    const local = seenLocalRead(uid, product);
+    if (local) seenMergeInto(st, local);
+    seenStates[k] = st;
+  }
+  return seenStates[k];
+}
+// Forgets what this page holds (sign-out). The browser copy and the record stay.
+function seenForgetAll() {
+  Object.keys(seenStates).forEach(function (k) { delete seenStates[k]; });
+  Object.keys(seenLoads).forEach(function (k) { delete seenLoads[k]; });
+}
+// Reads the record once per page and product and merges it with the browser
+// copy. Always resolves: to the state (st.server says whether the read
+// succeeded) or to null when nobody entitled is signed in. A failed read is
+// not cached, so the next call tries again.
+function loadSeen(product) {
+  product = product === 'ccdv' ? 'ccdv' : 'ccar';
+  const user = currentUser;
+  if (!SEEN_ENABLED || !user || !owns(product)) return Promise.resolve(null);
+  const k = seenKey(user.uid, product);
+  if (!seenLoads[k]) {
+    const st = seenStateFor(user.uid, product);
+    const p = (async function () {
+      try {
+        await ensureFirestore();
+        const snap = await withTimeout(window.__fs.getDoc(seenRef(st.uid, product)), SEEN_READ_TIMEOUT_MS, 'timeout');
+        const remote = seenParse(snap.exists() ? snap.data() : null);
+        const before = JSON.stringify(seenPlain(remote));
+        seenMergeInto(st, remote);
+        st.server = true;
+        seenLocalWrite(st);
+        // Answers this browser recorded that never reached Firestore (a closed tab, a failed write) go up now.
+        if (JSON.stringify(seenPlain(st)) !== before) { st.dirty = true; seenSave(st, 'sync'); }
+      } catch (e) { st.server = false; }
+      return st;
+    })();
+    seenLoads[k] = p;
+    p.then(function (s) { if (!s.server && seenLoads[k] === p) delete seenLoads[k]; });
+  }
+  return seenLoads[k];
+}
+function seenPrefetch() {
+  try { ['ccar', 'ccdv'].forEach(function (p) { if (owns(p)) loadSeen(p); }); } catch (e) {}
+}
+// Writes the state to the browser copy and to Firestore. Never awaited by the
+// caller: the results screen and the dashboard do not wait for it.
+function seenSave(st, mode) {
+  if (!st) return;
+  seenLocalWrite(st);
+  if (!SEEN_ENABLED || !currentUser || currentUser.uid !== st.uid) return;
+  const rev = st.rev;
+  (async function () {
+    await ensureFirestore();
+    const fs = window.__fs, ref = seenRef(st.uid, st.product);
+    if (!st.server) {
+      // Never replace a record this page has not read: read it, merge, then write.
+      const snap = await withTimeout(fs.getDoc(ref), SEEN_READ_TIMEOUT_MS, 'timeout');
+      seenMergeInto(st, seenParse(snap.exists() ? snap.data() : null));
+      st.server = true;
+      seenLocalWrite(st);
+    }
+    await fs.setDoc(ref, Object.assign(seenPlain(st), { kind: 'seen', product: st.product, updatedAt: fs.serverTimestamp() }));
+    if (st.rev === rev) st.dirty = false;
+  })().catch(function () { seenFallback('write', st.product, mode, 'local'); });
+}
+// The state a draw may use. Waits for the record at most SEEN_WAIT_MS; `use`
+// is false when there is nothing to draw against (the plain random draw runs).
+async function seenForDraw(product, mode) {
+  const user = currentUser;
+  if (!SEEN_ENABLED || !user) return { st: null, use: false };
+  let st = await Promise.race([loadSeen(product), sleepMs(SEEN_WAIT_MS).then(function () { return null; })]);
+  if (!st) st = seenStates[seenKey(user.uid, product)] || null;
+  if (!st) { seenFallback('read', product, mode, 'random'); return { st: null, use: false }; }
+  if (st.server) return { st: st, use: true };
+  if (seenHasAny(st)) { seenFallback('read', product, mode, 'local'); return { st: st, use: true }; }
+  seenFallback('read', product, mode, 'random');
+  return { st: st, use: false };
+}
+// True when every numbered item of `pool` is in `set`.
+function seenCovers(set, pool) {
+  let n = 0;
+  for (const q of pool) { if (typeof q.i === 'number') { if (!set.has(q.i)) return false; n++; } }
+  return n > 0;
+}
+// The lists a draw avoids. A pool that is already fully seen (possible after a
+// merge or a retirement) starts its next pass here, before the draw.
+function seenBankSet(st, pool) {
+  if (seenCovers(st.bank, pool)) { st.bank = new Set(); st.bankPass = (st.bankPass || 0) + 1; st.dirty = true; st.rev++; }
+  return st.bank;
+}
+function seenDomSet(st, key, pool) {
+  const slug = seenDomainSlug(st.product, key);
+  if (!st.dom[slug]) st.dom[slug] = new Set();
+  if (seenCovers(st.dom[slug], pool)) { st.dom[slug] = new Set(); st.domPass[slug] = (st.domPass[slug] || 0) + 1; st.dirty = true; st.rev++; }
+  return st.dom[slug];
+}
+// n items of `cands`: the unseen ones first (shuffled), then, only if they run
+// out, seen ones (shuffled). An item without a number counts as unseen.
+function seenPick(cands, n, set) {
+  const fresh = [], old = [];
+  cands.forEach(function (q) { ((typeof q.i === 'number' && set.has(q.i)) ? old : fresh).push(q); });
+  return shuffleArray(fresh).concat(shuffleArray(old)).slice(0, n);
+}
+// The unseen-first draw for a paid mode, checked before it is returned. Returns
+// null (after one seen_fallback event) when anything is off; the caller then
+// runs the plain random draw.
+function seenDraw(type, pool, count, product, drill, st) {
+  try {
+    let out;
+    const quota = (type === 'full') ? domainQuota(count, productDef(product).domains) : null;
+    if (quota) {
+      // Same shape as stratifiedDraw(): each domain fills its own seats, so the quota is untouched.
+      out = [];
+      for (const row of quota) {
+        const dpool = pool.filter(function (q) { return q.d === row.key; });
+        out.push.apply(out, seenPick(dpool, row.n, seenDomSet(st, row.key, dpool)));
+      }
+      if (out.length < count) {
+        const taken = new Set(out);
+        out.push.apply(out, shuffleArray(pool.filter(function (q) { return !taken.has(q); })).slice(0, count - out.length));
+      }
+      out = shuffleArray(out);
+    } else if (drill) {
+      out = shuffleArray(seenPick(pool, count, seenDomSet(st, drill.key, pool)));
+    } else {
+      out = shuffleArray(seenPick(pool, count, seenBankSet(st, pool)));
+    }
+    // The checks: right count, no item twice, every item from the right pool, exam quota exact.
+    const want = Math.min(count, pool.length);
+    let bad = null;
+    if (!Array.isArray(out) || out.length !== want) bad = 'count';
+    else if (new Set(out).size !== out.length || new Set(out.map(function (q) { return q.q; })).size !== out.length) bad = 'duplicate';
+    else {
+      const inPool = new Set(pool);
+      if (!out.every(function (q) { return inPool.has(q) && (!drill || q.d === drill.key); })) bad = 'pool';
+      else if (quota && quota.every(function (row) { return pool.filter(function (q) { return q.d === row.key; }).length >= row.n; })) {
+        const per = {};
+        out.forEach(function (q) { per[q.d] = (per[q.d] || 0) + 1; });
+        if (!quota.every(function (row) { return (per[row.key] || 0) === row.n; })) bad = 'pool';
+      }
+    }
+    if (bad) { seenFallback('draw_' + bad, product, type, 'random'); return null; }
+    return out;
+  } catch (e) { seenFallback('draw_error', product, type, 'random'); return null; }
+}
+// What an attempt needs to record its answers: the state, and the item numbers
+// of the bank and of each domain as loaded for this attempt.
+function seenContext(st, bank) {
+  const c = { st: st, bankIds: [], domIds: {}, slugs: {}, done: {}, againBank: [], againDom: {} };
+  bank.forEach(function (q) {
+    if (typeof q.i !== 'number') return;
+    c.bankIds.push(q.i);
+    (c.domIds[q.d] || (c.domIds[q.d] = [])).push(q.i);
+    if (!c.slugs[q.d]) c.slugs[q.d] = seenDomainSlug(st.product, q.d);
+  });
+  return c;
+}
+// Records question `idx` of attempt `t` as seen, once per attempt, in the bank
+// list and in its domain's list. A list that becomes complete starts its next
+// pass at that moment, keeping only the items this attempt showed for a second
+// time (they belong to the new pass). Written to the browser copy at once.
+function seenMark(t, idx) {
+  try {
+    const c = t && t.seenCtx;
+    if (!c) return;
+    const q = t.questions[idx];
+    if (!q || typeof q.i !== 'number' || c.done[q.i]) return;
+    c.done[q.i] = true;
+    const st = c.st, has = function (set) { return function (n) { return set.has(n); }; };
+    if (st.bank.has(q.i)) c.againBank.push(q.i);
+    else {
+      st.bank.add(q.i);
+      if (c.bankIds.length && c.bankIds.every(has(st.bank))) { st.bank = new Set(c.againBank); st.bankPass = (st.bankPass || 0) + 1; }
+    }
+    const slug = c.slugs[q.d] || seenDomainSlug(st.product, q.d), ids = c.domIds[q.d] || [];
+    if (!st.dom[slug]) st.dom[slug] = new Set();
+    if (!c.againDom[slug]) c.againDom[slug] = [];
+    if (st.dom[slug].has(q.i)) c.againDom[slug].push(q.i);
+    else {
+      st.dom[slug].add(q.i);
+      if (ids.length && ids.every(has(st.dom[slug]))) { st.dom[slug] = new Set(c.againDom[slug]); st.domPass[slug] = (st.domPass[slug] || 0) + 1; }
+    }
+    st.dirty = true; st.rev++;
+    seenLocalWrite(st);
+  } catch (e) {}
+}
+// End of an attempt (finished or left): every answered question is recorded,
+// then the record is saved without being waited for.
+function seenFlush(t, mode) {
+  try {
+    const c = t && t.seenCtx;
+    if (!c) return;
+    t.answers.forEach(function (a, i) { if (isAnswered(a)) seenMark(t, i); });
+    if (c.st.dirty) seenSave(c.st, mode);
+  } catch (e) {}
+}
 // ═══════════════════════════════════════
 // AUTH STATE
 // ═══════════════════════════════════════
@@ -909,6 +1218,7 @@ function initAuthListener() {
           updateNavUI();
           updateDashCards();
           activeBank('ccdv').catch(function () {});
+          seenPrefetch();   // the seen record, beside the bank (see UNSEEN FIRST)
         }
       } catch(e) { console.warn('[Auth] Token refresh error:', e.message); }
       settleAuth();
@@ -2219,6 +2529,7 @@ function markEnrolled(user) {
   updateDashCards();
   maybeFireExamPurchaseEvent(user);
   try { activeBank().catch(function () {}); } catch (e) {}   // prefetch of the paid bank, never awaited here (see BANK SOURCE)
+  seenPrefetch();   // the seen record of each owned product, beside the bank, never awaited (see UNSEEN FIRST)
 }
 
 // Ask the webhook server whether a "pending enrollment" exists for the
@@ -3420,7 +3731,10 @@ async function loadProgress() {
       contentEl.style.display = 'none';
       return;
     }
-    const attempts = snap.docs.map(d => d.data()).filter(a => a && a.domainScores && ((a.product || 'ccar') === product));
+    // The seen records of UNSEEN FIRST live in this folder under two fixed ids.
+    // The query above cannot return them (they have no takenAt); they are
+    // skipped here by id and by kind as well, so nothing below can count one.
+    const attempts = snap.docs.filter(d => d.id !== 'seen-ccar' && d.id !== 'seen-ccdv').map(d => d.data()).filter(a => a && a.kind !== 'seen' && a.domainScores && ((a.product || 'ccar') === product));
     if (!attempts.length) {
       emptyEl.style.display = 'block';
       contentEl.style.display = 'none';
@@ -3892,6 +4206,10 @@ async function startTest(type, product) {
   // surfaces draw from the free pool and never wait on the read. If the bank
   // cannot be loaded after the retries, the dashboard shows the error box.
   let BANK;
+  // Unseen first: only a mode that draws from the paid bank takes part. The
+  // record is asked for here so that it loads beside the bank, never after it.
+  const usesBank = !(isFreePreview || isFreeQuickSprint);
+  if (usesBank) { try { loadSeen(product); } catch (e) {} }
   if (isFreePreview || isFreeQuickSprint) BANK = freePool;
   else { try { BANK = (await activeBank(product)).bank; } catch (e) { showBankLoadError(type, product); return; } }
   const drill = drillEntry;
@@ -3908,7 +4226,22 @@ async function startTest(type, product) {
   // takes exactly one MR item and the rest single-select, then shuffles. The
   // Focused preview (five) and the unenrolled Quick Sprint (ten) both use it;
   // an ENROLLED Quick Sprint and every paid mode keep the plain uniform draw.
-  const drawn = (type === 'full')  ? stratifiedDraw(pool, questionCount, productDef(product).domains)
+  //
+  // Unseen first (Dec 2026): for a mode that draws from the paid bank, the
+  // draw first prefers the items this buyer has not answered (seenDraw: the
+  // full exam inside each domain's seats, a drill inside its domain, the other
+  // modes across the whole bank). seenDraw returns null whenever the record is
+  // not usable or its own result fails a check, and the line below it is then
+  // the draw exactly as it was before.
+  let drawn = null, seenCtx = null;
+  if (usesBank) {
+    try {
+      const got = await seenForDraw(product, type);
+      if (got.st) seenCtx = seenContext(got.st, BANK);
+      if (got.use) drawn = seenDraw(type, pool, questionCount, product, drill, got.st);
+    } catch (e) { drawn = null; seenFallback('error', product, type, 'random'); }
+  }
+  if (!drawn) drawn = (type === 'full')  ? stratifiedDraw(pool, questionCount, productDef(product).domains)
               : (isFreePreview || isFreeQuickSprint)
                                    ? freePreviewDraw(pool, questionCount)
                                    : shuffleArray(pool).slice(0, questionCount);
@@ -3916,7 +4249,9 @@ async function startTest(type, product) {
     const indices = q.o.map((_, i) => i);
     const shuffledIdx = shuffleArray(indices);
     const remappedA = isMR(q) ? q.a.map(orig => shuffledIdx.indexOf(orig)) : shuffledIdx.indexOf(q.a);
-    return { d:q.d, q:q.q, o:shuffledIdx.map(i => q.o[i]), a:remappedA, e:q.e, type:q.type };
+    const item = { d:q.d, q:q.q, o:shuffledIdx.map(i => q.o[i]), a:remappedA, e:q.e, type:q.type };
+    if (seenCtx) item.i = q.i;   // the bank's item number, kept only where answers are recorded
+    return item;
   });
 
   currentTest = {
@@ -3929,6 +4264,7 @@ async function startTest(type, product) {
     timeLeft: config.minutes * 60,
     finished: false,
     freePreview: isFreePreview,
+    seenCtx: seenCtx,   // null on the free surfaces and whenever unseen-first is not in play
   };
 
   showSection('test');
@@ -4050,6 +4386,7 @@ function renderQuestion() {
 
 function selectAnswer(i) {
   currentTest.answers[currentTest.current] = i;
+  seenMark(currentTest, currentTest.current);   // answered = seen (no-op on the free surfaces)
   renderQuestion();
   renderDots();
 }
@@ -4067,6 +4404,7 @@ function toggleAnswer(i) {
   } else {
     arr.splice(pos, 1);
   }
+  if (arr.length) seenMark(t, t.current);   // answered = seen (no-op on the free surfaces)
   renderQuestion();
   renderDots();
 }
@@ -4167,6 +4505,9 @@ function finishTest() {
       });
     }).catch(e => console.warn('[Progress] attempt save failed:', e.message));
   }
+  // Unseen first: every answered question of this attempt is recorded as seen
+  // and the record is saved, without being waited for.
+  seenFlush(t, t.type);
 }
 
 function reviewTest() {
@@ -4195,6 +4536,8 @@ function exitTest() {
   clearInterval(timerInterval);
   if (currentTest && !currentTest.finished) {
     if (!confirm('Exit test? Your progress will be lost.')) return;
+    // Unseen first: the questions answered before leaving still count as seen.
+    seenFlush(currentTest, currentTest.type);
   }
   // Leaving a test returns to the Practice Tests dashboard on the tab the test
   // started from (Developer or Architect), not to the top of the homepage.
