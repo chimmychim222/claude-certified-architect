@@ -733,9 +733,14 @@ function hideBankLoadError() { const box = document.getElementById('bank-load-er
 // takenAt and no domainScores, so the Progress query never returns it, and
 // loadProgress() skips it by id and by kind as well), with a copy in this
 // browser (localStorage cca_seen_<product>_<uid>) that is written at every
-// answer. The two are merged pool by pool at load: the copy on the later pass
-// wins, and on the same pass the two lists are joined. A record this page has
-// not read is never replaced: it is read and merged first.
+// answer. The two are merged pool by pool: the copy on the later pass wins,
+// and on the same pass the two lists are joined. Nothing stored is ever
+// replaced by this page's list alone. EVERY write joins first: the browser
+// copy is read again and joined before it is written (every tab of a browser
+// shares it), and the Firestore record is read again and joined before it is
+// written, inside one Firestore transaction, so two saves in the same instant
+// cannot replace one another. A draw and an answer also take in the browser
+// copy first, so two tabs of the same browser see each other's answers at once.
 //
 // Safety: nothing here can stop a test from starting. A test start waits for
 // the record at most SEEN_WAIT_MS after the bank is ready. If the record
@@ -747,6 +752,7 @@ function hideBankLoadError() { const box = document.getElementById('bank-load-er
 const SEEN_ENABLED = true;
 const SEEN_WAIT_MS = 1500;          // longest a test start waits for the record once the bank is ready
 const SEEN_READ_TIMEOUT_MS = 6000;  // one read of the record
+const SEEN_SAVE_TIMEOUT_MS = 12000; // one save of the record (a read and a write in one transaction)
 const SEEN_MAX_IDS = 5000;          // a stored list longer than this is not ours: read as empty
 const seenStates = {};              // uid:product -> state, for this page
 const seenLoads = {};               // uid:product -> Promise<state>: one Firestore read per page and product
@@ -813,14 +819,22 @@ function seenHasAny(st) {
 function seenLocalRead(uid, product) {
   try { const s = localStorage.getItem(seenLocalKey(uid, product)); return s ? seenParse(JSON.parse(s)) : null; } catch (e) { return null; }
 }
+// Joins the browser copy into this page's state: what another tab of this
+// browser has recorded since this page last looked. Never throws.
+function seenLocalPull(st) {
+  try { const local = seenLocalRead(st.uid, st.product); if (local) seenMergeInto(st, local); } catch (e) {}
+}
+// Writes the browser copy. The stored copy is joined in first, so a tab never
+// writes its own list over the answers another tab has stored.
 function seenLocalWrite(st) {
+  seenLocalPull(st);
   try { localStorage.setItem(seenLocalKey(st.uid, st.product), JSON.stringify(seenPlain(st))); return true; } catch (e) { return false; }
 }
 // The state of one account and product for this page, seeded from the browser copy.
 function seenStateFor(uid, product) {
   const k = seenKey(uid, product);
   if (!seenStates[k]) {
-    const st = { uid: uid, product: product, bank: new Set(), bankPass: 0, dom: {}, domPass: {}, server: false, dirty: false, rev: 0 };
+    const st = { uid: uid, product: product, bank: new Set(), bankPass: 0, dom: {}, domPass: {}, server: false, dirty: false, rev: 0, saving: false, saveAgain: null };
     const local = seenLocalRead(uid, product);
     if (local) seenMergeInto(st, local);
     seenStates[k] = st;
@@ -860,31 +874,55 @@ function loadSeen(product) {
     seenLoads[k] = p;
     p.then(function (s) { if (!s.server && seenLoads[k] === p) delete seenLoads[k]; });
   }
-  return seenLoads[k];
+  // The Firestore read happens once per page; the browser copy is joined in at
+  // every call, so the state handed out includes what other tabs have stored.
+  return seenLoads[k].then(function (s) { if (s) seenLocalPull(s); return s; });
 }
 function seenPrefetch() {
   try { ['ccar', 'ccdv'].forEach(function (p) { if (owns(p)) loadSeen(p); }); } catch (e) {}
 }
 // Writes the state to the browser copy and to Firestore. Never awaited by the
 // caller: the results screen and the dashboard do not wait for it.
+// The stored record is NEVER replaced by this page's list alone: at every save
+// the record is read again and joined with this page's list and with the
+// browser copy, and the joined list is what is written (another tab, or a page
+// left open elsewhere, may have saved since this page last read). The read and
+// the write are ONE Firestore transaction: if the record changes between the
+// two (another tab saving in the same instant), Firestore runs the function
+// again on the new record. The function only ever joins, so running it twice
+// is safe. If the save fails, nothing is written; the answers stay in the
+// browser copy and go up at the next save or page load.
+// One save at a time per record on a page: a save asked for while one is under
+// way waits for it and then runs once, with everything recorded by then (two
+// saves of the same page would only get in each other's way).
 function seenSave(st, mode) {
   if (!st) return;
   seenLocalWrite(st);
   if (!SEEN_ENABLED || !currentUser || currentUser.uid !== st.uid) return;
-  const rev = st.rev;
+  const mine = function () { return !!currentUser && currentUser.uid === st.uid; };
+  if (st.saving) { st.saveAgain = mode; return; }
+  st.saving = true;
   (async function () {
     await ensureFirestore();
     const fs = window.__fs, ref = seenRef(st.uid, st.product);
-    if (!st.server) {
-      // Never replace a record this page has not read: read it, merge, then write.
-      const snap = await withTimeout(fs.getDoc(ref), SEEN_READ_TIMEOUT_MS, 'timeout');
+    let rev = -1;
+    await withTimeout(fs.runTransaction(db, async function (tx) {
+      const snap = await tx.get(ref);
+      if (!mine()) return;   // signed out (or another account) while the read was under way: write nothing
       seenMergeInto(st, seenParse(snap.exists() ? snap.data() : null));
       st.server = true;
-      seenLocalWrite(st);
-    }
-    await fs.setDoc(ref, Object.assign(seenPlain(st), { kind: 'seen', product: st.product, updatedAt: fs.serverTimestamp() }));
+      seenLocalWrite(st);   // joins the browser copy once more, just before the write
+      rev = st.rev;
+      tx.set(ref, Object.assign(seenPlain(st), { kind: 'seen', product: st.product, updatedAt: fs.serverTimestamp() }));
+    }), SEEN_SAVE_TIMEOUT_MS, 'timeout');
     if (st.rev === rev) st.dirty = false;
-  })().catch(function () { seenFallback('write', st.product, mode, 'local'); });
+  })().catch(function () {
+    if (!mine()) return;   // a save cut short by a sign-out is not a fault to count
+    seenFallback('write', st.product, mode, 'local');
+  }).then(function () {
+    st.saving = false;
+    if (st.saveAgain !== null) { const again = st.saveAgain; st.saveAgain = null; seenSave(st, again); }
+  });
 }
 // The state a draw may use. Waits for the record at most SEEN_WAIT_MS; `use`
 // is false when there is nothing to draw against (the plain random draw runs).
@@ -894,6 +932,7 @@ async function seenForDraw(product, mode) {
   let st = await Promise.race([loadSeen(product), sleepMs(SEEN_WAIT_MS).then(function () { return null; })]);
   if (!st) st = seenStates[seenKey(user.uid, product)] || null;
   if (!st) { seenFallback('read', product, mode, 'random'); return { st: null, use: false }; }
+  seenLocalPull(st);   // what another tab of this browser has answered since
   if (st.server) return { st: st, use: true };
   if (seenHasAny(st)) { seenFallback('read', product, mode, 'local'); return { st: st, use: true }; }
   seenFallback('read', product, mode, 'random');
@@ -990,6 +1029,14 @@ function seenMark(t, idx) {
     if (!q || typeof q.i !== 'number' || c.done[q.i]) return;
     c.done[q.i] = true;
     const st = c.st, has = function (set) { return function (n) { return set.has(n); }; };
+    // Another tab of this browser may have recorded answers, or started a new
+    // pass, since this attempt began: join the browser copy in first, so this
+    // answer is added to what is stored now. If a pass moved on meanwhile, the
+    // items this attempt had noted as second showings belonged to the old pass.
+    const bankPassWas = st.bankPass || 0, domPassWas = Object.assign({}, st.domPass);
+    seenLocalPull(st);
+    if ((st.bankPass || 0) !== bankPassWas) c.againBank = [];
+    Object.keys(st.domPass).forEach(function (s) { if ((st.domPass[s] || 0) !== (domPassWas[s] || 0)) c.againDom[s] = []; });
     if (st.bank.has(q.i)) c.againBank.push(q.i);
     else {
       st.bank.add(q.i);
