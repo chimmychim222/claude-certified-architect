@@ -487,6 +487,11 @@ const GUEST_ACCESS_NAMES      = { ccar: 'CCAR-F', ccdv: 'CCDV-F', bundle: 'CCAR-
 // size of each bank (CCAR-F since 28 Oct 2026, CCDV-F since 2 Dec 2026): this
 // server holds no bank, so the number lives here and changes here.
 const GUEST_ACCESS_BANKS      = { ccar: '500 CCAR-F questions', ccdv: '500 CCDV-F questions', bundle: '500 CCAR-F questions and your 500 CCDV-F questions' };
+// The name this account's payments carry on a card statement (Stripe's
+// statement descriptor). Read from Stripe on 9 Dec 2026: every card charge of
+// the account showed exactly this name. If the descriptor is changed in
+// Stripe, change it here too.
+const GUEST_ACCESS_STATEMENT  = 'CCA PRACTICE PLATFORMS';
 const guestAccessEmailEnabled = () => process.env.GUEST_ACCESS_EMAIL_ENABLED === 'true';
 
 // `paid` is false for a session Stripe completed without taking a payment (a
@@ -502,6 +507,12 @@ function buildGuestAccessEmail(toEmail, products, paid) {
     ? `Thank you. Your payment went through. You bought ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`
     : `Thank you. Your order is confirmed. You ordered ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`;
   const nopay   = paid ? 'There is nothing more to pay.' : 'There is nothing to pay.';
+  // Paid orders only (owner, 9 Dec 2026): the name on the card statement and
+  // the 10-day money-back guarantee (the terms of /refund/). A session
+  // completed without a payment gets neither: there is no charge to find on
+  // a statement and nothing to refund.
+  const stmt    = paid ? `On your card statement, this payment appears as ${GUEST_ACCESS_STATEMENT}.` : '';
+  const refund  = paid ? "If it isn't what you expected, reply within 10 days of your purchase for a full refund under our money-back guarantee." : '';
   const modes   = `Once you are in, your ${bank} come to you through the practice modes on your dashboard, with questions you haven't seen shown first.`;
   const done    = 'If you have already created your account with this email, you are all set: log in and your access is there.';
   const help    = 'If anything does not work, just reply to this email and we will help.';
@@ -514,12 +525,14 @@ function buildGuestAccessEmail(toEmail, products, paid) {
     '',
     `One step left: create your free account, or sign in with Google, using ${same} (${toEmail}), and your access opens right away. ${nopay}`,
     '',
+    ...(stmt ? [stmt, ''] : []),
     'Create my account: ' + GUEST_ACCESS_EMAIL_URL,
     '',
     modes,
     '',
     done,
     '',
+    ...(refund ? [refund, ''] : []),
     help,
     '',
     'The CCA Practice team',
@@ -547,10 +560,10 @@ function buildGuestAccessEmail(toEmail, products, paid) {
 ${eP('Hi,')}
 ${eP(thanks)}
 ${eP(`<strong>One step left:</strong> create your free account, or sign in with Google, using ${same} (<strong>${escHtml(toEmail)}</strong>), and your access opens right away. ${nopay}`)}
-${eBtn('Create my account', escHtml(GUEST_ACCESS_EMAIL_URL))}
+${stmt ? eP(stmt) + '\n' : ''}${eBtn('Create my account', escHtml(GUEST_ACCESS_EMAIL_URL))}
 ${eP(modes)}
 ${eP(done)}
-${eP(help)}
+${refund ? eP(refund) + '\n' : ''}${eP(help)}
 ${eP('The CCA Practice team', 'margin:0')}
   </td></tr>
   <tr><td style="border-top:1px solid #d9d5ca;padding:16px 28px;background:#f5f3ea">
