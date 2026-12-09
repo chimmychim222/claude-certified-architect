@@ -435,6 +435,24 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch(e) {}
   })();
 
+  // Capture ?access=ready synchronously, same pattern as ?login=true above. It
+  // is the button in the "your access is ready" email the server sends a guest
+  // buyer once the purchase is stored (scripts/stripe-webhook.js,
+  // sendGuestAccessEmail). Consumed in onAuthStateChanged's signed-out branch,
+  // which shows the payment bar and opens the sign-up box. Nothing is written
+  // to localStorage for it, so it can never hold back a buy button: the
+  // 24-hour repeat-purchase record belongs to the ?paid=true return alone.
+  // Only this parameter is stripped, so the link's utm_ parameters stay.
+  (function() {
+    try {
+      if (new URLSearchParams(window.location.search).get('access') === 'ready') {
+        window.__pendingAccessLink = true;
+        var _accessUrl = new URL(window.location.href); _accessUrl.searchParams.delete('access');
+        window.history.replaceState({}, '', _accessUrl.pathname + (_accessUrl.searchParams.toString() ? '?' + _accessUrl.searchParams.toString() : ''));
+      }
+    } catch(e) {}
+  })();
+
   // Restore the "this browser's payment never got matched" warning across
   // reloads — see flagPaymentNeedsReview/PAYMENT_NEEDS_REVIEW_KEY. Runs
   // before Firebase loads; if enrollment turns out to already be confirmed,
@@ -1327,6 +1345,11 @@ function initAuthListener() {
       } catch(e) { console.warn('[Auth] Token refresh error:', e.message); }
       settleAuth();
 
+      // "Your access is ready" email link (?access=ready): a signed-in visitor
+      // needs no sign-up box, and the claim for this account runs as on every
+      // sign-in. Dropped here so a later sign-out on this page cannot open it.
+      window.__pendingAccessLink = false;
+
       // ?claim=1 — this account may have a pending_enrollments record
       // waiting on email verification (see the capture above). Attempt it
       // automatically now that this is a fresh sign-in following the
@@ -1537,6 +1560,25 @@ function initAuthListener() {
         try { localStorage.setItem(PAID_FLAG_META_KEY, JSON.stringify({ t: Date.now(), product: _paidProduct })); } catch (e) {}
         showPaidSignupBox(null);
         if (typeof gtag !== 'undefined') { try { gtag('event', 'guest_return_signup_open', { product: _paidProduct || 'unknown' }); } catch (e) {} }
+      }
+      // "Your access is ready" email link (?access=ready, captured above): the
+      // same bar and sign-up box as the ?paid=true return, for this page view
+      // only. Neither localStorage key is written, so no buy button is held
+      // back and nothing follows the visitor to a later visit. The in-memory
+      // flag is the one the ?paid=true return sets: after a sign-up under a
+      // different address the welcome panel then also asks for the checkout
+      // email (hasLocalPurchaseEvidence). A "payment not matched" bar is never
+      // replaced.
+      if (window.__pendingAccessLink) {
+        window.__pendingAccessLink = false;
+        window.__pendingPurchaseShown = true;
+        const _accessBar = document.getElementById('success-banner');
+        if (_accessBar && !window.__paymentNeedsManualReview) {
+          _accessBar.innerHTML = pendingPurchaseMsg();
+          _accessBar.style.display = 'block';
+        }
+        showPaidSignupBox(null);
+        if (typeof gtag !== 'undefined') { try { gtag('event', 'guest_email_signup_open', {}); } catch (e) {} }
       }
       // Logged-out user arrived via ?startTest=. startTest() is enrollment-aware:
       // a free type (quick, focused) starts for a guest exactly as the dashboard
