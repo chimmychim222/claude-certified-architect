@@ -223,7 +223,7 @@ function applyProductClaims(claims) {
   if (ownsAny()) clearPaidFlag();
   try { if (ownsAny()) localStorage.setItem('cca_products', owns('ccar') && owns('ccdv') ? 'both' : owns('ccdv') ? 'ccdv' : 'ccar'); else localStorage.removeItem('cca_products'); } catch (e) {}
 }
-function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} try { renderSeenLine(null); } catch (e) {} }
+function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} try { renderSeenLine(null); } catch (e) {} try { syncUpgradeLabels(); } catch (e) {} }
 // The dashboard and the progress view show one product at a time.
 let activeProduct = 'ccar';
 function productOf(x) { return (ccdvLive() && x === 'ccdv') ? 'ccdv' : 'ccar'; }
@@ -235,6 +235,63 @@ function unlockLabel(product) {
   if (!ccdvLive()) return 'Unlock for $49';
   if (product === 'ccdv') return owns('ccar') ? 'Add CCDV-F: $50' : 'Unlock for $69';
   return owns('ccdv') ? 'Add CCAR-F: $30' : 'Unlock for $49';
+}
+// (9 Dec 2026) Labels for an owner of the other product. A CCDV-F owner who
+// does not own CCAR-F and uses a CCAR-F buy control is sent to the upgrade
+// checkout (openPaymentModal, isUpgrade), but the controls listed in
+// syncUpgradeLabels() kept the label of the markup ("... $49"). They now carry
+// the label the product cards and the locked dashboard cards already show in
+// that case (unlockLabel: "Add CCAR-F: $30"). No price, link or handler is
+// changed. The markup's own label is kept on the element (data-full-label) and
+// put back as soon as the visitor is no longer in that case (sign-out, another
+// account, CCAR-F bought). Without that kept label nothing is touched, so a
+// signed-out visitor and an account that owns nothing get the page as served.
+function upgradeToCcar() { return ccdvLive() && !!currentUser && owns('ccdv') && !owns('ccar'); }
+function setUpgradeLabel(el, on, label) {
+  if (!el) return;
+  // A control another routine has turned into the owner's "Enrolled" control is left alone.
+  if (el.classList.contains('btn-enrolled')) { el.removeAttribute('data-full-label'); return; }
+  if (on) {
+    if (!el.hasAttribute('data-full-label')) el.setAttribute('data-full-label', el.textContent);
+    if (el.textContent !== label) el.textContent = label;
+  } else if (el.hasAttribute('data-full-label')) {
+    el.textContent = el.getAttribute('data-full-label');
+    el.removeAttribute('data-full-label');
+  }
+}
+function syncUpgradeLabels() {
+  try {
+    const on = upgradeToCcar();
+    const label = on ? unlockLabel('ccar') : '';
+    const price = label.slice(label.lastIndexOf('$'));   // the upgrade price as the label states it
+    const els = [];
+    const add = function (e) { if (e && els.indexOf(e) === -1) els.push(e); };
+    add(document.getElementById('hero-buy-btn'));                              // homepage hero
+    const welcome = document.getElementById('auth-welcome');
+    if (welcome) add(welcome.querySelector('.btn-primary'));                   // sign-up welcome box (homepage and /diagnostic/)
+    document.querySelectorAll('button[onclick*="buyNow()"]').forEach(add);     // /diagnostic/
+    const paywallBtns = document.querySelectorAll('.q-paywall button[onclick="openPaymentModal()"]');   // CCAR-F preview paywall
+    paywallBtns.forEach(add);
+    els.forEach(function (e) { setUpgradeLabel(e, on, label); });
+    paywallBtns.forEach(function (b) {
+      const box = b.closest('.q-paywall'), h = box && box.querySelector('h2');
+      if (h) setUpgradeLabel(h, on, (h.getAttribute('data-full-label') || h.textContent).replace(/\$49\s*$/, price));
+    });
+  } catch (e) {}
+}
+// (9 Dec 2026) One line for the owner of the product on the open dashboard
+// tab, placed just above the practice modes: where the questions of the bank
+// are, that unseen questions come first (UNSEEN FIRST) and where the count is
+// shown (the Progress line). A bundle owner reads it once on each tab. Nobody
+// else gets it: signed out, a free account, and an owner looking at the tab of
+// the product they do not own keep the markup as before. The number is the
+// bank size the Progress line uses (productDef().items).
+function dashOwnerLineHtml(product) {
+  try {
+    if (!currentUser || !owns(product) || !SEEN_ENABLED) return '';
+    const def = productDef(product), n = def.items || 500;
+    return '<p id="dash-owner-line" style="max-width:720px;margin:0 auto 22px;text-align:center;font-size:.92rem;line-height:1.55;color:var(--text2)">Your ' + n + ' ' + def.short + ' questions come to you through the practice modes below, with questions you haven\'t seen shown first. Your Progress page shows how many of the ' + n + ' you\'ve seen.</p>';
+  } catch (e) { return ''; }
 }
 function badgeState() {
   const ccar = owns('ccar'), ccdv = owns('ccdv');
@@ -1598,6 +1655,7 @@ function renderDashProductTabs() {
   } else if (!owns('ccar') && owns('ccdv')) {
     html += '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCDV-F</div><h3>Add the architect exam to your prep</h3><p>500 scenario-based questions across the five CCAR-F domains, every one with a written explanation, a 60-question practice exam at the guide\'s weights and five lesson modules. It sits in this same dashboard, next to your CCDV-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccar\')">Add CCAR-F: $30</button><p class="fine">Your CCDV-F price: $30 instead of $49, so both banks total $99. 10-day money-back guarantee.</p></div>';
   }
+  html += dashOwnerLineHtml(p);   // (9 Dec 2026) owners of the open tab's product only
   host.innerHTML = html;
   foot.innerHTML = (!owns('ccar') && !owns('ccdv'))
     ? '<div class="dash-bundle-line"><span><strong>Preparing for both exams?</strong> Get the CCAR-F and CCDV-F banks together for $99 and save $19.</span><button class="btn-primary btn-sm" onclick="openPaymentModal(\'bundle\')">Get both: $99</button><p class="fine">10-day money-back guarantee on every option.</p></div>'
@@ -1712,6 +1770,9 @@ function updatePricingCTAs() {
   // one is simply hidden rather than relabeled.
   const heroBuyBtn = document.getElementById('hero-buy-btn');
   if (heroBuyBtn) heroBuyBtn.style.display = enrolled ? 'none' : '';
+  // (9 Dec 2026) A CCDV-F owner without CCAR-F reads the upgrade label on the
+  // CCAR-F controls of this page; see syncUpgradeLabels().
+  syncUpgradeLabels();
 
   if (heroBtn) {
     if (enrolled) {
@@ -1719,7 +1780,7 @@ function updatePricingCTAs() {
       heroBtn.onclick = goToDashboard;
       heroBtn.classList.add('btn-enrolled');
     } else {
-      heroBtn.textContent = 'Enroll Now: $49';
+      heroBtn.textContent = upgradeToCcar() ? unlockLabel('ccar') : 'Enroll Now: $49';
       heroBtn.onclick = () => openPaymentModal();
       heroBtn.classList.remove('btn-enrolled');
     }
@@ -5055,6 +5116,7 @@ function showFocusedPaywall() {
       <div class="q-paywall-sub">One-time payment · Lifetime access · 10-day money-back guarantee</div>
     </div>`;
   }
+  syncUpgradeLabels();   // (9 Dec 2026) upgrade label and price for a CCDV-F owner on the CCAR-F paywall
   document.getElementById('question-dots').innerHTML = '';
   document.getElementById('test-progress').textContent = '';
   document.getElementById('test-progress-bar').style.width = '100%';
