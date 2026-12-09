@@ -21,6 +21,9 @@
  *   PAYMENT_LINK_BUNDLE            plink_... id of the $99 CCAR-F + CCDV-F bundle link
  *                                    (B2, Oct 2026: a session's payment_link is mapped to
  *                                    the products it grants; an unmapped link grants ccar)
+ *   GUEST_ACCESS_EMAIL_ENABLED     'true' turns on the "your access is ready" email to a
+ *                                    guest buyer (sendGuestAccessEmail below). Any other
+ *                                    value, or unset, sends nothing and writes nothing.
  *
  *   ALERT_EMAIL_TO   (optional)    — email address to notify when stale (>48h)
  *                                    pending_enrollments are found. Reuses the
@@ -448,6 +451,172 @@ function ownsByClaims(claims, product) {
   return products[product] === true;
 }
 
+// ── "Your access is ready" email to a guest buyer (owner, 27 Nov 2026; wording
+// of 9 Dec 2026) ─────────────────────────────────────────────────────────────
+// A guest who pays before an account exists is stored in pending_enrollments
+// and, until now, heard nothing from this server: access waits for a sign-up
+// under the checkout email, and a buyer who closed the tab after Stripe had no
+// way to know that. This sends ONE email to the checkout address, after the
+// record is stored, with a button to the site (/?access=ready shows the payment
+// bar and opens the sign-up box there; app.js). It grants, claims and revokes
+// nothing.
+//
+// The rules it keeps, all deliberate:
+//   - Called only after the pending record is written, never awaited by the
+//     webhook route, and it can neither throw nor reject: a failure here is
+//     logged and changes nothing about the enrollment, the response to Stripe
+//     or Stripe's retries.
+//   - One email per Checkout Session. The send is claimed first, in a
+//     transaction on the pending record (accessEmailSessions), so a second
+//     delivery of the same payment finds the session id there and sends
+//     nothing. A separate, later purchase under the same email is a new
+//     session and gets its own email.
+//   - The record is only ever UPDATED here. Once a sign-up has claimed and
+//     deleted it, the update fails and nothing is sent: this must never
+//     re-create a pending record.
+//   - Off unless GUEST_ACCESS_EMAIL_ENABLED is 'true' on Render, so the code
+//     deploys dark and can be switched off again without a deploy.
+// No email verification is mentioned because none is needed: /claim-enrollment
+// has had no email_verified gate since Sep 2026, so a password sign-up claims
+// the moment the account exists, exactly as a Google sign-up does.
+// Transactional (about a purchase just made): no unsubscribe header and no
+// suppression lookup. Counted in email_send_counts as guest_access.
+const GUEST_ACCESS_EMAIL_URL  = 'https://www.claudecertifiedarchitects.com/?access=ready&utm_source=email&utm_medium=nurture&utm_campaign=guest-access';
+const GUEST_ACCESS_NAMES      = { ccar: 'CCAR-F', ccdv: 'CCDV-F', bundle: 'CCAR-F and CCDV-F' };
+// What the buyer gets, for the one line about the practice modes. 500 is the
+// size of each bank (CCAR-F since 28 Oct 2026, CCDV-F since 2 Dec 2026): this
+// server holds no bank, so the number lives here and changes here.
+const GUEST_ACCESS_BANKS      = { ccar: '500 CCAR-F questions', ccdv: '500 CCDV-F questions', bundle: '500 CCAR-F questions and your 500 CCDV-F questions' };
+const guestAccessEmailEnabled = () => process.env.GUEST_ACCESS_EMAIL_ENABLED === 'true';
+
+// `paid` is false for a session Stripe completed without taking a payment (a
+// 100% promotion code), where "your payment went through" would be untrue.
+function buildGuestAccessEmail(toEmail, products, paid) {
+  const key     = productKeyOf(normalizeProducts(products));
+  const name    = GUEST_ACCESS_NAMES[key] || 'CCAR-F';
+  const bank    = GUEST_ACCESS_BANKS[key] || GUEST_ACCESS_BANKS.ccar;
+  const subject = `Your ${name} practice access is ready: one step left`;
+  const same    = paid ? 'the same email you paid with' : 'the same email you used at checkout';
+  const preview = `Create your free account with ${same} and your access opens right away.`;
+  const thanks  = paid
+    ? `Thank you. Your payment went through. You bought ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`
+    : `Thank you. Your order is confirmed. You ordered ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`;
+  const nopay   = paid ? 'There is nothing more to pay.' : 'There is nothing to pay.';
+  const modes   = `Once you are in, your ${bank} come to you through the practice modes on your dashboard, with questions you haven't seen shown first.`;
+  const done    = 'If you have already created your account with this email, you are all set: log in and your access is there.';
+  const help    = 'If anything does not work, just reply to this email and we will help.';
+  const reason  = 'You are receiving this email because a purchase was made with this address on claudecertifiedarchitects.com.';
+  const postal  = 'CCA Practice Platforms, 361 Falls Rd #831, Grafton, WI 53024, USA';
+  const text = [
+    'Hi,',
+    '',
+    thanks,
+    '',
+    `One step left: create your free account, or sign in with Google, using ${same} (${toEmail}), and your access opens right away. ${nopay}`,
+    '',
+    'Create my account: ' + GUEST_ACCESS_EMAIL_URL,
+    '',
+    modes,
+    '',
+    done,
+    '',
+    help,
+    '',
+    'The CCA Practice team',
+    '',
+    '----------------------------------------',
+    'CCA Practice Platforms: independent practice prep, not affiliated with or endorsed by Anthropic.',
+    postal,
+    reason,
+    'Questions? support@claudecertifiedarchitects.com',
+  ].join('\n');
+  const small = "font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.68rem;color:#6f6f66;line-height:1.5";
+  const html = `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f5f3ea;font-family:Georgia,'Times New Roman',serif">
+<span style="display:none;font-size:1px;color:#f5f3ea;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${preview}</span>
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f3ea;padding:32px 16px">
+<tr><td align="center">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;background:#ffffff;border:1px solid #d9d5ca;border-radius:8px;overflow:hidden">
+  <tr><td style="background:#c4522c;padding:14px 28px">
+    <span style="font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.78rem;font-weight:700;color:#ffffff;letter-spacing:.5px;text-transform:uppercase">CCA Practice Platforms</span>
+  </td></tr>
+  <tr><td style="padding:32px 28px 28px;color:#191918;line-height:1.7">
+${eP('Hi,')}
+${eP(thanks)}
+${eP(`<strong>One step left:</strong> create your free account, or sign in with Google, using ${same} (<strong>${escHtml(toEmail)}</strong>), and your access opens right away. ${nopay}`)}
+${eBtn('Create my account', escHtml(GUEST_ACCESS_EMAIL_URL))}
+${eP(modes)}
+${eP(done)}
+${eP(help)}
+${eP('The CCA Practice team', 'margin:0')}
+  </td></tr>
+  <tr><td style="border-top:1px solid #d9d5ca;padding:16px 28px;background:#f5f3ea">
+    <p style="${small};margin:0 0 5px">
+      CCA Practice Platforms: independent practice prep, not affiliated with or endorsed by Anthropic.<br>
+      ${postal}<br>
+      Questions? <a href="mailto:support@claudecertifiedarchitects.com" style="color:#6f6f66">support@claudecertifiedarchitects.com</a>
+    </p>
+    <p style="${small};margin:0">${reason}</p>
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+  return { subject, text, html };
+}
+
+// Never throws and never rejects. The value it resolves to is for the log and
+// the test harness only; the webhook route does not read it.
+async function sendGuestAccessEmail(customerEmail, products, session) {
+  try {
+    if (!guestAccessEmailEnabled()) return 'off';
+    const sessionId = session && session.id;
+    if (!customerEmail || !sessionId) return 'skipped';
+    // A session completed with a delayed payment method is stored like any
+    // other, but nothing has been paid yet, so the email would not be true.
+    if (session.payment_status === 'unpaid') {
+      console.log(`[guest-email] not sent: session ${sessionId} is not paid yet`);
+      return 'unpaid';
+    }
+    const ref = db.collection('pending_enrollments').doc(String(customerEmail).toLowerCase());
+    const claimed = await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return false;
+      const sent = (snap.data() || {}).accessEmailSessions;
+      if (Array.isArray(sent) && sent.includes(sessionId)) return false;
+      tx.update(ref, {
+        accessEmailSessions: admin.firestore.FieldValue.arrayUnion(sessionId),
+        accessEmailAt:       admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+    if (!claimed) {
+      console.log(`[guest-email] not sent for session ${sessionId}: already sent, or the pending record is gone (claimed)`);
+      return 'skipped';
+    }
+    const mail = buildGuestAccessEmail(customerEmail, products, session.payment_status === 'paid');
+    const ok = await sendViaResend({
+      to:      customerEmail,
+      subject: mail.subject,
+      text:    mail.text,
+      html:    mail.html,
+      replyTo: 'support@claudecertifiedarchitects.com',
+      kind:    'guest_access',
+    });
+    // update(), never set(): a record claimed in the meantime stays deleted.
+    ref.update({ accessEmailResult: ok ? 'sent' : 'failed' }).catch(() => {});
+    if (ok) console.log(`[guest-email] sent for session ${sessionId} products=${normalizeProducts(products).join('+')}`);
+    else    console.error(`[guest-email] FAILED to send for session ${sessionId}; the purchase is stored and nothing else changed`);
+    return ok ? 'sent' : 'failed';
+  } catch (err) {
+    console.error('[guest-email] error; the purchase is stored and nothing else changed:', err && err.message);
+    return 'error';
+  }
+}
+
 // ── Global CORS — must come before all routes ─────────────────────────────────
 app.use((req, res, next) => {
   const allowed = [
@@ -609,6 +778,10 @@ app.post(
             { merge: true }
           );
           console.log(`Pending enrollment stashed (no account yet): ${customerEmail} products=${products.join('+')}`);
+          // The purchase is stored. Now, and only now, the "your access is
+          // ready" email: not awaited, and it cannot throw or reject (see
+          // sendGuestAccessEmail), so the response below is what it always was.
+          sendGuestAccessEmail(customerEmail, products, session);
           return res.json({ ok: true, pending: true });
         } catch (stashErr) {
           console.error('Failed to stash pending enrollment:', stashErr.message);
