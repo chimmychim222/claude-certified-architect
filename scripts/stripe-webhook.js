@@ -511,7 +511,7 @@ function buildGuestAccessEmail(toEmail, products, paid) {
   // the 10-day money-back guarantee (the terms of /refund/). A session
   // completed without a payment gets neither: there is no charge to find on
   // a statement and nothing to refund.
-  const stmt    = paid ? `On your card statement, this payment appears as ${GUEST_ACCESS_STATEMENT}.` : '';
+  const stmt    = paid ? `If you paid by card, this payment appears on your statement as ${GUEST_ACCESS_STATEMENT}.` : '';
   const refund  = paid ? "If it isn't what you expected, reply within 10 days of your purchase for a full refund under our money-back guarantee." : '';
   const modes   = `Once you are in, your ${bank} come to you through the practice modes on your dashboard, with questions you haven't seen shown first.`;
   const done    = 'If you have already created your account with this email, you are all set: log in and your access is there.';
