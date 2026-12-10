@@ -584,7 +584,7 @@ const questionsSchemas = [
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: 'CCAR-F Practice Questions',
-    description: '400 scenario-based CCA practice questions across all 5 exam domains, with detailed explanations, multiple test modes and domain-weighted scoring. A free 55-question sample needs no account.',
+    description: '500 scenario-based CCA practice questions across all 5 exam domains, with detailed explanations, multiple test modes and domain-weighted scoring. A free 55-question sample needs no account.',
     url: BASE + '/cca-practice-questions/',
     isPartOf: { '@type': 'WebSite', name: schema.course.provider, url: BASE }
   },
@@ -750,15 +750,15 @@ const faqPageQA = [
   },
   {
     q: 'How should I prepare for the CCA Foundations exam?',
-    a: 'Work through each of the five domains, take short daily practice sessions to find weak areas, review the explanation for every question (not just the correct answer), and complete at least one full 120-minute timed simulation before exam day. Our CCA practice questions bank and CCA Foundations exam simulator cover all 400 practice questions across the five domains.'
+    a: 'Work through each of the five domains, take short daily practice sessions to find weak areas, review the explanation for every question (not just the correct answer), and complete at least one full 120-minute timed simulation before exam day. Our CCA practice questions bank and CCA Foundations exam simulator cover all 500 practice questions across the five domains.'
   },
   {
     q: 'What does the CCA Practice Platform include?',
-    a: 'The platform covers both Foundations exams: a CCDV-F bank of 400 questions across the eight Developer domains, and, for the CCAR-F exam, 400 scenario-based practice questions across all five exam domains — multiple-choice and multiple-response, matching the mixed format described in the official exam guide — full-length 120-minute timed exam simulations, a free 10-question diagnostic quiz that estimates your readiness against the 720/1,000 passing standard, and a complete exam guide covering format, domain weights, and study strategy.'
+    a: 'The platform covers both Foundations exams: a CCDV-F bank of 500 questions across the eight Developer domains, and, for the CCAR-F exam, 500 scenario-based practice questions across all five exam domains — multiple-choice and multiple-response, matching the mixed format described in the official exam guide — full-length 120-minute timed exam simulations, a free 10-question diagnostic quiz that estimates your readiness against the 720/1,000 passing standard, and a complete exam guide covering format, domain weights, and study strategy.'
   },
   {
     q: "Aren't these questions just AI-generated? Why pay when I could generate my own?",
-    a: "You could generate a set of questions, and nothing about ours is secret. What you are paying for is the part a generator cannot do: a person has read every one of the 400 questions against the published CCAR-F (CCA-F) exam guide's task statements, and revises them by hand, one or two questions at a time. Every answer carries a written explanation of why it is right, not just the answer key. And the full-length mock draws its 60 questions from that bank at the guide's published domain weights on every attempt, so the mock is shaped by the published weights rather than by whatever a generator happened to produce."
+    a: "You could generate a set of questions, and nothing about ours is secret. What you are paying for is the part a generator cannot do: a person has read every one of the 500 questions against the published CCAR-F (CCA-F) exam guide's task statements, and revises them by hand, one or two questions at a time. Every answer carries a written explanation of why it is right, not just the answer key. And the full-length mock draws its 60 questions from that bank at the guide's published domain weights on every attempt, so the mock is shaped by the published weights rather than by whatever a generator happened to produce."
   },
   {
     q: 'Is this site affiliated with Anthropic?',
