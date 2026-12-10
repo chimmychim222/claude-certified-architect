@@ -1,7 +1,7 @@
 {
   "course": {
     "name": "Claude Certified Architect — Foundations Practice Exam",
-    "description": "Comprehensive practice exam preparation for the Claude Certified Architect (CCA) Foundations certification. 400 scenario-based questions covering all 5 CCA exam domains with timed tests, detailed explanations, and domain-weighted scoring.",
+    "description": "Comprehensive practice exam preparation for the Claude Certified Architect (CCA) Foundations certification. 500 scenario-based questions covering all 5 CCA exam domains with timed tests, detailed explanations, and domain-weighted scoring.",
     "url": "https://www.claudecertifiedarchitects.com/",
     "provider": "CCA Practice Platforms",
     "price": "49.00",
@@ -25,7 +25,7 @@
     },
     {
       "q": "How many questions are on the CCA Foundations exam?",
-      "a": "Our practice platform has 400 questions across all five domains, plus a full-length 60-question mock timed at 120 minutes. The published exam guide specifies 60 scenario-based items in 120 minutes for the CCAR-F (CCA-F) exam itself — multiple-choice and multiple-response, each item stating how many responses to select. Our mock is drawn to the guide's five domain weightings."
+      "a": "Our practice platform has 500 questions across all five domains, plus a full-length 60-question mock timed at 120 minutes. The published exam guide specifies 60 scenario-based items in 120 minutes for the CCAR-F (CCA-F) exam itself — multiple-choice and multiple-response, each item stating how many responses to select. Our mock is drawn to the guide's five domain weightings."
     },
     {
       "q": "What is the passing score for the CCA exam?",
