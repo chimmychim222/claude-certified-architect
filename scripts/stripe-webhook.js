@@ -1842,11 +1842,11 @@ app.get('/', (req, res) => res.send('Webhook server running.'));
 // 80 here for three weeks after ed21c55 corrected the two Pages surfaces: this
 // file was out of that commit's scope because it deploys to Render, not Pages.
 const NURTURE_DOMAIN_Q_COUNT = {
-  'Agentic Architecture & Orchestration':  109,
-  'Claude Code Configuration':              80,
-  'Prompt Engineering & Structured Output': 79,
-  'Tool Design & MCP Integration':          72,
-  'Context Management & Reliability':       60,
+  'Agentic Architecture & Orchestration':  135,
+  'Claude Code Configuration':              100,
+  'Prompt Engineering & Structured Output': 100,
+  'Tool Design & MCP Integration':          90,
+  'Context Management & Reliability':       75,
 };
 
 // The sequence reads back diagnostic_leads' stored `weakestDomain`, which
