@@ -35,7 +35,7 @@ const files = execSync('git ls-files', { cwd: REPO, encoding: 'utf8' }).split('\
   .filter(f => /\.(html|txt)$/.test(f) && !/^(handicappedparking-app|_lighthouse|node_modules|\.claude|scripts|audit-output|draft-output)\//.test(f) && !/^[0-9a-f]{32}\.txt$/.test(f) && f !== 'googledd8ffb443c41ec49.html' && f !== 'claude-certified-architect.html');
 
 const FORMAT = /\b(60|30|20|10)[- ]questions?\b|\b(120|60|40|20)[- ]minutes?\b|domain[- ]weight|full[- ]length|timed (practice|exam|simulation|session|mock)/i;
-const BANK = /\b400\b|question bank|the bank|whole bank|full bank/i;
+const BANK = /\b500\b|question bank|the bank|whole bank|full bank/i;
 // The paid product, as opposed to the real exam or the free tier.
 const PRODUCT = /\b(our|simulation|simulat|practice (test|exam)s?|mock|deep practice|domain drill|focused session|full exam|full certification exam|timed exam modes?|test modes?|platform|session)\b/i;
 const FREE_ONLY = /55-question|free sample|diagnostic|quick sprint/i;
