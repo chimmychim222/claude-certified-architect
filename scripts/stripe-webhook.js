@@ -221,7 +221,7 @@ async function sendViaResend({ to, subject, text, html, replyTo, listUnsubscribe
   }
   try {
     const payload = {
-      from:    from || 'CCA Practice <noreply@claudecertifiedarchitects.com>',
+      from:    from || 'CCA Practice Platforms <noreply@claudecertifiedarchitects.com>',
       to:      [to],
       subject,
       text,
@@ -2002,7 +2002,7 @@ const ABANDONER_MAX_LATE_MS  = 7 * 24 * 3600000;                       // past t
 const ABANDONER_WINDOW_MS    = 21 * 24 * 3600000;                      // A latest at +8d, B latest at +19d; nothing older can be due
 const ABANDONER_DAILY_CAP    = 70;                                     // this process's sends per UTC day, all kinds, before an abandoner send
 const ABANDONER_ONE_A_DAY_MS = 24 * 3600000;                           // no abandoner email within a day of a nurture email, and the reverse
-const ABANDONER_FROM         = 'The CCA Practice team <team@claudecertifiedarchitects.com>';
+const ABANDONER_FROM         = 'CCA Practice Platforms <team@claudecertifiedarchitects.com>';
 const ABANDONER_REPLY_TO     = 'support@claudecertifiedarchitects.com';
 const ABANDONER_REASON_LINE  = 'You are receiving this email because you created an account on claudecertifiedarchitects.com.';
 const ABANDONER_POSTAL       = 'CCA Practice Platforms, 361 Falls Rd #831, Grafton, WI 53024, USA';
