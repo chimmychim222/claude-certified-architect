@@ -507,12 +507,11 @@ function buildGuestAccessEmail(toEmail, products, paid) {
     ? `Thank you. Your payment went through. You bought ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`
     : `Thank you. Your order is confirmed. You ordered ${name} practice access on CCA Practice Platforms (claudecertifiedarchitects.com), an independent practice site.`;
   const nopay   = paid ? 'There is nothing more to pay.' : 'There is nothing to pay.';
-  // Paid orders only (owner, 9 Dec 2026): the name on the card statement and
-  // the 10-day money-back guarantee (the terms of /refund/). A session
-  // completed without a payment gets neither: there is no charge to find on
-  // a statement and nothing to refund.
+  // Paid orders only (owner, 9 Dec 2026): the name on the card statement. A
+  // session completed without a payment does not get it: there is no charge
+  // to find on a statement. The money-back guarantee paragraph that stood
+  // before the reply line was removed (owner, 12 Dec 2026).
   const stmt    = paid ? `If you paid by card, this payment appears on your statement as ${GUEST_ACCESS_STATEMENT}.` : '';
-  const refund  = paid ? "If it isn't what you expected, reply within 10 days of your purchase for a full refund under our money-back guarantee." : '';
   const modes   = `Once you are in, your ${bank} come to you through the practice modes on your dashboard, with questions you haven't seen shown first.`;
   const done    = 'If you have already created your account with this email, you are all set: log in and your access is there.';
   const help    = 'If anything does not work, just reply to this email and we will help.';
@@ -532,7 +531,6 @@ function buildGuestAccessEmail(toEmail, products, paid) {
     '',
     done,
     '',
-    ...(refund ? [refund, ''] : []),
     help,
     '',
     'The CCA Practice team',
@@ -563,7 +561,7 @@ ${eP(`<strong>One step left:</strong> create your free account, or sign in with 
 ${stmt ? eP(stmt) + '\n' : ''}${eBtn('Create my account', escHtml(GUEST_ACCESS_EMAIL_URL))}
 ${eP(modes)}
 ${eP(done)}
-${refund ? eP(refund) + '\n' : ''}${eP(help)}
+${eP(help)}
 ${eP('The CCA Practice team', 'margin:0')}
   </td></tr>
   <tr><td style="border-top:1px solid #d9d5ca;padding:16px 28px;background:#f5f3ea">
