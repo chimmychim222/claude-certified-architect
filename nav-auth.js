@@ -98,35 +98,67 @@
   // buttons exactly as served. Runs from the localStorage hint first (instant),
   // then again from the ID token claims; an authoritative sign-out restores
   // every button from the attributes saved on first swap.
+  // (Dec 2026) Every owner label now says what the click does and costs, by
+  // the rule app.js uses (unlockLabel, openPaymentModal):
+  //   - a CCAR-F control read by an owner of CCDV-F alone: "Add CCAR-F: $30"
+  //     (the click already opened the CCAR-F upgrade checkout);
+  //   - a bundle link (/?checkout=bundle) read by an owner of one product: the
+  //     upgrade to the other product, which is what the click opens; read by an
+  //     owner of both: the dashboard link.
+  // An upgrade label changes the text only: the control keeps its own link.
   var BUY_SEL = 'a[href="/?checkout=true"], a[href="/?startTest=full"], button[onclick*="buyNow()"], a[href="/?checkout=ccdv"]';
+  var BUNDLE_SEL = 'a[href="/?checkout=bundle"]';
   var ENROLLED_LABEL = 'Enrolled \u2713 Go to dashboard';
+  var ADD_CCAR_LABEL = 'Add CCAR-F: $30', ADD_CCDV_LABEL = 'Add CCDV-F: $50';
+  // A page that loads app.js (the diagnostic) gets the upgrade label of its
+  // CCAR-F controls from app.js itself (syncUpgradeLabels); left to it.
+  function appPage() { return !!document.querySelector('script[src="/app.js"]'); }
   function applyBuyButtons(products) {
     if (products === undefined) return;
     var ccar = products === 'ccar' || products === 'both', ccdv = products === 'ccdv' || products === 'both';
-    var els = document.querySelectorAll(BUY_SEL);
+    // A control rewritten here no longer matches its selector (its href is
+    // changed, or its onclick attribute is taken off), so it is found again by
+    // the attribute saved at the swap. Without that it could never be put back
+    // (the "Enrolled" label that stayed after a sign-out in another tab).
+    var els = document.querySelectorAll(BUY_SEL + ', ' + BUNDLE_SEL + ', [data-buy-orig]');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
-      if (!el.hasAttribute('data-buy-orig')) {
+      var saved = el.hasAttribute('data-buy-orig');
+      var origHref = saved ? el.getAttribute('data-buy-href') : (el.getAttribute('href') || '');
+      var kind = origHref === '/?checkout=bundle' ? 'bundle' : origHref === '/?checkout=ccdv' ? 'ccdv' : 'ccar';
+      var label = null, href = null;   // href stays null when the control keeps its own link or handler
+      if (kind === 'ccdv') {
+        if (ccdv) { label = ENROLLED_LABEL; href = '/?hub=practice-tests&product=ccdv'; }
+        else if (ccar) { label = ADD_CCDV_LABEL; }
+      } else if (kind === 'bundle') {
+        if (ccar && ccdv) { label = ENROLLED_LABEL; href = '/?hub=practice-tests'; }
+        else if (ccar) { label = ADD_CCDV_LABEL; }
+        else if (ccdv) { label = ADD_CCAR_LABEL; }
+      } else if (ccar) { label = ENROLLED_LABEL; href = '/?hub=practice-tests'; }
+      else if (ccdv && !appPage()) { label = ADD_CCAR_LABEL; }
+      // The controls of BUY_SEL are marked at the first pass, as before. A
+      // bundle link is marked only while it is rewritten, so a visitor who is
+      // signed out or owns nothing gets these pages exactly as before.
+      if (!saved && (kind !== 'bundle' || label)) {
         el.setAttribute('data-buy-orig', el.textContent);
         el.setAttribute('data-buy-href', el.getAttribute('href') || '');
         el.setAttribute('data-buy-onclick', el.getAttribute('onclick') || '');
       }
-      var isCcdv = el.getAttribute('data-buy-href') === '/?checkout=ccdv';
-      var label = null, href = null;
-      if (isCcdv) {
-        if (ccdv) { label = ENROLLED_LABEL; href = '/?hub=practice-tests&product=ccdv'; }
-        else if (ccar) { label = 'Add CCDV-F: $50'; href = '/?checkout=ccdv'; }
-      } else if (ccar) { label = ENROLLED_LABEL; href = '/?hub=practice-tests'; }
       if (label) {
         el.textContent = label;
         el.classList.add('btn-enrolled');
-        if (el.tagName === 'A') el.setAttribute('href', href);
-        else { el.removeAttribute('onclick'); el.onclick = (function (h) { return function () { window.location.href = h; }; })(href); }
+        if (el.tagName === 'A') el.setAttribute('href', href || el.getAttribute('data-buy-href'));
+        else if (href) { el.removeAttribute('onclick'); el.onclick = (function (h) { return function () { window.location.href = h; }; })(href); }
+        else { el.onclick = null; el.setAttribute('onclick', el.getAttribute('data-buy-onclick')); }
       } else if (el.classList.contains('btn-enrolled')) {
         el.textContent = el.getAttribute('data-buy-orig');
         el.classList.remove('btn-enrolled');
         if (el.tagName === 'A') el.setAttribute('href', el.getAttribute('data-buy-href'));
         else { el.onclick = null; el.setAttribute('onclick', el.getAttribute('data-buy-onclick')); }
+        if (kind === 'bundle') {
+          el.removeAttribute('data-buy-orig'); el.removeAttribute('data-buy-href'); el.removeAttribute('data-buy-onclick');
+          if (el.getAttribute('class') === '') el.removeAttribute('class');
+        }
       }
     }
   }
@@ -137,6 +169,20 @@
     } catch (e) { return ''; }
   }
   applyBuyButtons(hintProducts());
+
+  // (Dec 2026) A page without app.js learns of a sign-in, a sign-out or a
+  // purchase only through the stored hint, which it read once at load. When
+  // another tab changes the hint, this tab now follows without a reload. (A
+  // page with app.js hears it from its own auth listener below.) The event
+  // never fires in the tab that made the change.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== null && e.key !== LS_EMAIL && e.key !== LS_PRODUCTS && e.key !== LS_ENROLLED) return;
+    if (appPage()) return;
+    var email = null;
+    try { email = localStorage.getItem(LS_EMAIL); } catch (x) {}
+    if (email) { applyLoggedIn(email, hintProducts()); applyBuyButtons(hintProducts()); }
+    else { applyLoggedOut(); applyBuyButtons(''); }
+  });
 
   // ── Deferred Firebase Auth load ────────────────────────────────────────────
   // Uses requestIdleCallback (with 3 s timeout fallback) so the Firebase SDK

@@ -823,6 +823,9 @@ function showResults() {
       : 'Your diagnostic shows <strong>' + (weakest && weakest.label || 'your weakest domain') + '</strong> as your weakest area. The full 500-question bank gives you focused, domain-weighted practice to close that gap before exam day.';
     document.getElementById('cta-anchor-line').textContent = '';
   }
+  // The sentence just written names the $49 price. app.js makes it the price
+  // the button below charges (an owner of CCDV-F alone pays the upgrade price).
+  try { document.getElementById('cta-anchor-line').removeAttribute('data-full-label'); if (typeof window.syncUpgradeLabels === 'function') window.syncUpgradeLabels(); } catch(e) {}
 
   // Animate bars in after a short delay
   setTimeout(() => {
@@ -926,8 +929,9 @@ function toggleNav(){
   document.getElementById('hamburger').classList.toggle('open');
 }
 function closeNav(){
-  document.getElementById('nav-links').classList.remove('mobile-open');
-  document.getElementById('hamburger').classList.remove('open');
+  var n=document.getElementById('nav-links'),h=document.getElementById('hamburger');
+  if(n)n.classList.remove('mobile-open');
+  if(h)h.classList.remove('open');
 }
 document.addEventListener('click',function(e){
   var nav=document.querySelector('nav');

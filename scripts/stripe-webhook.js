@@ -1144,7 +1144,7 @@ async function sendPurchaseLinkAlert({ uid, accountEmail, checkoutEmail, emailVe
   const subject = '[CCA] Buyer says they paid under a different email';
   const summary = [
     'Someone signed up and told us they already paid under another address.',
-    'Nothing has been granted — this needs a human to check Stripe and enroll',
+    'Nothing has been granted: this needs a human to check Stripe and enroll',
     'them manually if it checks out.',
     '',
     '  Account email:       ' + (accountEmail || '(none on token)'),
@@ -1152,7 +1152,7 @@ async function sendPurchaseLinkAlert({ uid, accountEmail, checkoutEmail, emailVe
     // Captured to Firestore since this endpoint shipped and left out of the
     // message, which is the field that lets a human weigh the claim: an
     // unverified account is one anybody can create under any address.
-    '  Account verified:    ' + (emailVerified === true ? 'yes' : 'NO — inbox not proven'),
+    '  Account verified:    ' + (emailVerified === true ? 'yes' : 'NO, inbox not proven'),
     '  Firebase uid:        ' + uid,
   ].join('\n');
 
@@ -1461,7 +1461,7 @@ async function sendStaleEnrollmentAlert(stale) {
     try {
       const ok = await sendViaResend({
         to:      process.env.ALERT_EMAIL_TO,
-        subject: `[CCA] ${stale.length} NEW stranded buyer${plural} — paid, no access`,
+        subject: `[CCA] ${stale.length} NEW stranded buyer${plural}: paid, no access`,
         text:    summary,
         kind:    'stranded_alert',
       });

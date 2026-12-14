@@ -277,6 +277,16 @@ function syncUpgradeLabels() {
       const box = b.closest('.q-paywall'), h = box && box.querySelector('h2');
       if (h) setUpgradeLabel(h, on, (h.getAttribute('data-full-label') || h.textContent).replace(/\$49\s*$/, price));
     });
+    // (Dec 2026) /diagnostic/ result screen: the sentence above the buy button
+    // names a price ("... so $49 now is cheap insurance ..."). For an owner of
+    // CCDV-F alone that button reads "Add CCAR-F: $30", so the sentence states
+    // the same price. The page writes the sentence when a result is drawn and
+    // then calls this function; an empty sentence is left alone.
+    const anchor = document.getElementById('cta-anchor-line');
+    if (anchor) {
+      const full = anchor.getAttribute('data-full-label') || anchor.textContent;
+      if (full) setUpgradeLabel(anchor, on, full.replace('$49 now', function () { return price + ' now'; }));
+    }
   } catch (e) {}
 }
 // (9 Dec 2026) One line for the owner of the product on the open dashboard

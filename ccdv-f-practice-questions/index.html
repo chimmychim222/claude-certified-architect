@@ -360,8 +360,9 @@ function toggleNav(){
   document.getElementById('hamburger').classList.toggle('open');
 }
 function closeNav(){
-  document.getElementById('nav-links').classList.remove('mobile-open');
-  document.getElementById('hamburger').classList.remove('open');
+  var n=document.getElementById('nav-links'),h=document.getElementById('hamburger');
+  if(n)n.classList.remove('mobile-open');
+  if(h)h.classList.remove('open');
 }
 document.addEventListener('click',function(e){
   var nav=document.querySelector('nav');
