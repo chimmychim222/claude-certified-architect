@@ -3093,7 +3093,7 @@ document.addEventListener('visibilitychange', async () => {
 function showEnrollmentClaimedBanner(user) {
   const banner = document.getElementById('success-banner');
   if (!banner) return;
-  banner.innerHTML = "Your purchase is confirmed — you're enrolled. Full access is ready below." + paymentDismissBtn();
+  banner.innerHTML = "Your purchase is confirmed and your practice access is unlocked. Everything is ready below." + paymentDismissBtn();
   banner.style.display = 'block';
 }
 

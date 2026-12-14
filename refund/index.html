@@ -185,19 +185,5 @@ footer a:hover{color:var(--accent-text)}
 </div>
 </footer>
 
-<script>
-function toggleNav(){
-  document.getElementById('nav-links').classList.toggle('mobile-open');
-  document.getElementById('hamburger').classList.toggle('open');
-}
-function closeNav(){
-  document.getElementById('nav-links').classList.remove('mobile-open');
-  document.getElementById('hamburger').classList.remove('open');
-}
-document.addEventListener('click',function(e){
-  var nav=document.querySelector('nav');
-  if(nav&&!nav.contains(e.target)) closeNav();
-});
-</script>
 </body>
 </html>

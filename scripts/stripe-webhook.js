@@ -1451,7 +1451,7 @@ async function sendStaleEnrollmentAlert(stale) {
   // already state each age accurately; the summary does not need a bound, and a
   // bound restated here is one more thing that can drift from the constant.
   const summary =
-    `${stale.length} NEW stranded buyer${plural} — paid recently, no course ` +
+    `${stale.length} NEW stranded buyer${plural}: paid recently, no course ` +
     `access yet. Reach them now, before they give up or dispute:\n\n` +
     lines.join('\n');
 
@@ -2733,7 +2733,7 @@ function buildAbandonerA(unsubUrl) {
   const text = [
     'Hi,',
     '',
-    "You created an account on Claude Certified Architects and started to buy the CCAR-F practice bank, but didn't complete the purchase.",
+    "You created an account on CCA Practice Platforms (claudecertifiedarchitects.com) and started to buy the CCAR-F practice bank, but didn't complete the purchase.",
     '',
     "That's completely fine, and this isn't a sales push. We'd genuinely like to know what stopped you, so we can fix it if the problem is on our side.",
     '',
@@ -2753,7 +2753,7 @@ function buildAbandonerA(unsubUrl) {
   const bodyHtml =
     abandonerPreheader(preview) +
     eP('Hi,') +
-    eP("You created an account on Claude Certified Architects and started to buy the CCAR-F practice bank, but didn't complete the purchase.") +
+    eP("You created an account on CCA Practice Platforms (claudecertifiedarchitects.com) and started to buy the CCAR-F practice bank, but didn't complete the purchase.") +
     eP("That's completely fine, and this isn't a sales push. We'd genuinely like to know what stopped you, so we can fix it if the problem is on our side.") +
     eP('Was it:', 'margin:0 0 8px') +
     `<ol style="font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.9rem;color:#191918;line-height:1.7;margin:0 0 16px;padding-left:24px">` +
@@ -2785,7 +2785,7 @@ function buildAbandonerB(unsubUrl) {
      'There\'s a 10-day money-back guarantee: if you\'re not satisfied, request a full refund within 10 days of purchase.'],
   ];
   const intro = "If you're working toward the Claude Certified Architect credential, here are straight answers to common questions about the practice bank.";
-  const independence = 'Claude Certified Architects is an independent exam-prep site, not affiliated with Anthropic.';
+  const independence = 'CCA Practice Platforms is an independent exam-prep site, not affiliated with or endorsed by Anthropic.';
   const text = [
     'Hi,',
     '',
