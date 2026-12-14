@@ -958,8 +958,8 @@ function relatedPosts(post, allPosts, n = 3) {
   return picked;
 }
 
-/** Inline CSS shared by all blog pages */
-function sharedCSS() {
+/** Inline CSS shared by all blog pages. postPage: true for a blog post, which also gets the phone spacing line below. */
+function sharedCSS(postPage) {
   return `<style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -993,8 +993,7 @@ nav .logo{font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:1r
 
 /* ── Post page ── */
 .post-wrap{max-width:720px;margin:0 auto;padding:86px clamp(1.5rem,4vw,2.5rem) 80px}
-@media(max-width:1199px){.post-wrap{padding-top:calc(86px + var(--banner-h,0px))}}
-.back-link{font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.88rem;color:var(--text3);text-decoration:none;display:inline-block;margin-bottom:24px;transition:color .2s}
+${postPage ? '@media(max-width:1199px){.post-wrap{padding-top:calc(86px + var(--banner-h,0px))}}\n' : ''}.back-link{font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.88rem;color:var(--text3);text-decoration:none;display:inline-block;margin-bottom:24px;transition:color .2s}
 .back-link:hover{color:var(--accent-text)}
 .post-title{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:700;color:var(--text);line-height:1.15;letter-spacing:-.5px;margin-bottom:10px}
 .post-meta{font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.85rem;color:var(--text3);padding-bottom:28px;border-bottom:1px solid var(--border);margin-bottom:32px}
@@ -1165,7 +1164,7 @@ function generateBlogPost(post, _index, allPosts) {
 <meta name="twitter:image" content="${ogImg}">
 <link rel="preconnect" href="https://www.googletagmanager.com">
 ${schemas}
-${sharedCSS()}
+${sharedCSS(true)}
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
