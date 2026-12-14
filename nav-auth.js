@@ -183,6 +183,17 @@
     if (email) { applyLoggedIn(email, hintProducts()); applyBuyButtons(hintProducts()); }
     else { applyLoggedOut(); applyBuyButtons(''); }
   });
+  // (Dec 2026) A page with app.js and this menu (the diagnostic): measured
+  // there, this script ends up with its own named copy of the sign-in library
+  // (see appName below), which holds no session and so never reports a
+  // sign-out. app.js does see it and calls this: the menu and every buy
+  // control go back with no reload. Does nothing on a page without this menu
+  // (the homepage) and changes nothing for a visitor who was not signed in.
+  window.__navAuthSignedOut = function () {
+    if (!getCluster()) return;
+    applyLoggedOut();
+    applyBuyButtons('');
+  };
 
   // ── Deferred Firebase Auth load ────────────────────────────────────────────
   // Uses requestIdleCallback (with 3 s timeout fallback) so the Firebase SDK

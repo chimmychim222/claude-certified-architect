@@ -1494,6 +1494,11 @@ function initAuthListener() {
       settleAuth();
       // Clear the nav-auth.js hint flags so static pages revert to logged-out state.
       try { localStorage.removeItem('cca_logged_in'); localStorage.removeItem('cca_enrolled'); } catch(e) {}
+      // (Dec 2026) /diagnostic/: the menu script (nav-auth.js) does not hear a
+      // sign-out on a page that runs this file, so it is told here; it puts its
+      // "Enrolled" buttons and the menu back with no reload. It does nothing
+      // on the homepage and nothing for a visitor who was not signed in.
+      try { if (typeof window.__navAuthSignedOut === 'function') window.__navAuthSignedOut(); } catch (e) {}
       if (sessionUnsubscribe) { sessionUnsubscribe(); sessionUnsubscribe = null; }
 
       // Pending checkout intent — a logged-out user previously clicked a buy
