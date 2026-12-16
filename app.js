@@ -197,8 +197,8 @@ function ccdvLive() { return CCDV_LAUNCHED === true; }
 // deactivated in Stripe until the launch day; an empty link must never fall
 // back to the CCAR-F link, so openPaymentModal() shows "not open yet" instead
 // of sending the buyer to the wrong product.
-const STRIPE_PAYMENT_LINK_CCDV   = 'https://buy.stripe.com/PLACEHOLDER_CCDV_49';
-const STRIPE_PAYMENT_LINK_BUNDLE = 'https://buy.stripe.com/PLACEHOLDER_BUNDLE_79';
+const STRIPE_PAYMENT_LINK_CCDV   = 'https://buy.stripe.com/8x26oA80Y1mZd2Ffoc3ks04';
+const STRIPE_PAYMENT_LINK_BUNDLE = 'https://buy.stripe.com/bJe6oA6WUfdP6Eh2Bq3ks05';
 function paymentLinkFor(product) {
   if (product === 'ccdv')   return STRIPE_PAYMENT_LINK_CCDV;
   if (product === 'bundle') return STRIPE_PAYMENT_LINK_BUNDLE;
