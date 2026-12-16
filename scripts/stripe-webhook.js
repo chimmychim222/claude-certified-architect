@@ -5,7 +5,7 @@
  * Environment variables to set in Render dashboard:
  *   STRIPE_SECRET_KEY              — Stripe → Developers → API keys → Secret key
  *   STRIPE_CHECKOUT_KEY            (B3) restricted key with Checkout Sessions write only; powers /create-checkout
- *   PRICE_UPGRADE_CCDV             (B3) Stripe price id, CCDV-F at $50 for a CCAR-F owner
+ *   PRICE_UPGRADE_CCDV             (B3) Stripe price id, CCDV-F at $30 for a CCAR-F owner
  *   PRICE_UPGRADE_CCAR             (B3) Stripe price id, CCAR-F at $30 for a CCDV-F owner
  *   STRIPE_WEBHOOK_SECRET          — Stripe → Developers → Webhooks → signing secret
  *   FIREBASE_SERVICE_ACCOUNT_JSON  — full contents of your Firebase service account .json
@@ -17,8 +17,8 @@
  *                                    GET /admin/stale-pending-enrollments.
  *                                    Leaving it unset disables that endpoint entirely.
  *   PAYMENT_LINK_CCAR              plink_... id of the $49 CCAR-F Payment Link
- *   PAYMENT_LINK_CCDV              plink_... id of the $69 CCDV-F Payment Link
- *   PAYMENT_LINK_BUNDLE            plink_... id of the $99 CCAR-F + CCDV-F bundle link
+ *   PAYMENT_LINK_CCDV              plink_... id of the $49 CCDV-F Payment Link
+ *   PAYMENT_LINK_BUNDLE            plink_... id of the $79 CCAR-F + CCDV-F bundle link
  *                                    (B2, Oct 2026: a session's payment_link is mapped to
  *                                    the products it grants; an unmapped link grants ccar)
  *   GUEST_ACCESS_EMAIL_ENABLED     'true' turns on the "your access is ready" email to a
@@ -333,7 +333,7 @@ async function fireGA4PurchaseEvent(sessionId, ga4ClientId, uid, gclidAw, ga4Ses
               // value and items per product (49 cca_exam_prep, 69 ccdv_exam_prep,
               // 99 cca_ccdv_bundle). An absent products list reads as ccar: today's 49.
               ga4ProductParams(products),
-              // B3: the amount Stripe actually charged (an upgrade pays 50 or 30);
+              // B3: the amount Stripe actually charged (an upgrade pays 30);
               // absent on the pending-claim path, where the product price stands.
               (typeof amountPaid === 'number' && amountPaid > 0) ? { value: amountPaid } : {},
               // session_id + session_number stitch this server-side hit to the
@@ -3002,7 +3002,7 @@ app.post('/nurture-send', express.json(), async (req, res) => {
 });
 
 // ── B3: /create-checkout, the upgrade route ──────────────────────────────────
-// A signed-in owner of one product buys the other at the upgrade price ($50
+// A signed-in owner of one product buys the other at the upgrade price ($30
 // for CCDV-F, $30 for CCAR-F) through a Checkout Session; the full prices stay
 // on the Payment Links. Needs STRIPE_CHECKOUT_KEY (a restricted key with
 // Checkout Sessions write and nothing else) and the two price ids; without
@@ -3060,7 +3060,7 @@ app.post('/create-checkout', express.json(), async (req, res) => {
     if (!id) { console.log('[create-checkout] PRICE_UPGRADE_' + k.toUpperCase() + ' not set'); continue; }
     try {
       const p = await checkoutStripe.prices.retrieve(id);
-      console.log('[create-checkout] price ' + k + ' ' + id + ': ' + p.unit_amount + ' ' + p.currency + ' active=' + p.active + ' type=' + p.type + ' (expected ' + (k === 'ccdv' ? '5000 usd' : '3000 usd') + ')');
+      console.log('[create-checkout] price ' + k + ' ' + id + ': ' + p.unit_amount + ' ' + p.currency + ' active=' + p.active + ' type=' + p.type + ' (expected ' + (k === 'ccdv' ? '3000 usd' : '3000 usd') + ')');
     } catch (e) {
       console.log('[create-checkout] price ' + k + ' ' + id + ' could not be read: ' + String((e && e.message) || e).slice(0, 140));
     }

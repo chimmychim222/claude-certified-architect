@@ -94,7 +94,7 @@
   // cca-exam-guide, diagnostic) a CCAR-F owner sees every $49 button as
   // "Enrolled ✓ Go to dashboard" linking to the dashboard. On the CCDV-F page a
   // CCDV-F owner sees the same, opening the Developer tab, and a CCAR-F-only
-  // owner sees the $50 add button. Logged-out and free visitors keep the
+  // owner sees the $30 add button. Logged-out and free visitors keep the
   // buttons exactly as served. Runs from the localStorage hint first (instant),
   // then again from the ID token claims; an authoritative sign-out restores
   // every button from the attributes saved on first swap.
@@ -119,7 +119,7 @@
       var label = null, href = null;
       if (isCcdv) {
         if (ccdv) { label = ENROLLED_LABEL; href = '/?hub=practice-tests&product=ccdv'; }
-        else if (ccar) { label = 'Add CCDV-F: $50'; href = '/?checkout=ccdv'; }
+        else if (ccar) { label = 'Add CCDV-F: $30'; href = '/?checkout=ccdv'; }
       } else if (ccar) { label = ENROLLED_LABEL; href = '/?hub=practice-tests'; }
       if (label) {
         el.textContent = label;

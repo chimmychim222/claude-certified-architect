@@ -80,8 +80,8 @@ function updateCurrency(opts) {
   const setLabel = function (id, text) { const b = document.getElementById(id); if (b && !b.classList.contains('btn-enrolled')) b.textContent = text; };
   const ownCcar = owns('ccar'), ownCcdv = owns('ccdv');
   if (!ownCcar) setLabel('buy-ccar-btn', (ownCcdv ? 'Add CCAR-F: ' : 'Get CCAR-F: ') + money(ownCcdv ? 30 : 49));
-  if (!ownCcdv) setLabel('buy-ccdv-btn', (ownCcar ? 'Add CCDV-F: ' : 'Get CCDV-F: ') + money(ownCcar ? 50 : 69));
-  if (!ownCcar && !ownCcdv) setLabel('buy-bundle-btn', 'Get both: ' + money(99));
+  if (!ownCcdv) setLabel('buy-ccdv-btn', (ownCcar ? 'Add CCDV-F: ' : 'Get CCDV-F: ') + money(ownCcar ? 30 : 49));
+  if (!ownCcar && !ownCcdv) setLabel('buy-bundle-btn', 'Get both: ' + money(79));
 }
 
 // ═══════════════════════════════════════
@@ -167,18 +167,18 @@ function updateProductPricingCards() {
   show('price-ccar-full', !(ccdv && !ccar)); show('price-ccar-upgrade', ccdv && !ccar); show('price-ccar-note', !ccar && !ccdv); show('price-ccar-enrolled', ccar);
   // CCDV-F card
   if (ccdv) setBtn('buy-ccdv-btn', 'Enrolled ✓ Go to dashboard', () => goDash('ccdv'), true);
-  else if (ccar) setBtn('buy-ccdv-btn', 'Add CCDV-F: $50', () => openPaymentModal('ccdv'), false);
-  else setBtn('buy-ccdv-btn', 'Get CCDV-F: $69', () => openPaymentModal('ccdv'), false);
+  else if (ccar) setBtn('buy-ccdv-btn', 'Add CCDV-F: $30', () => openPaymentModal('ccdv'), false);
+  else setBtn('buy-ccdv-btn', 'Get CCDV-F: $49', () => openPaymentModal('ccdv'), false);
   show('price-ccdv-full', !(ccar && !ccdv)); show('price-ccdv-upgrade', ccar && !ccdv); show('price-ccdv-note', !ccar && !ccdv); show('price-ccdv-enrolled', ccdv);
   // Bundle card: only for a visitor who owns neither
   show('price-card-bundle', !ccar && !ccdv);
-  setBtn('buy-bundle-btn', 'Get both: $99', () => openPaymentModal('bundle'), false);
+  setBtn('buy-bundle-btn', 'Get both: $79', () => openPaymentModal('bundle'), false);
   // Heading
   const h = document.getElementById('product-pricing-title'), sub = document.getElementById('product-pricing-sub');
   if (h && sub) {
     if (ccar && ccdv) { h.textContent = 'You\'re enrolled in both banks'; sub.textContent = 'CCAR-F and CCDV-F are both unlocked on your dashboard.'; }
-    else if (ccar) { h.textContent = 'You\'re enrolled in CCAR-F'; sub.textContent = 'Add the developer exam bank at your enrolled price. Both banks together come to $99, the same as the bundle.'; }
-    else if (ccdv) { h.textContent = 'You\'re enrolled in CCDV-F'; sub.textContent = 'Add the architect exam bank at your enrolled price. Both banks together come to $99, the same as the bundle.'; }
+    else if (ccar) { h.textContent = 'You\'re enrolled in CCAR-F'; sub.textContent = 'Add the developer exam bank at your enrolled price. Both banks together come to $79, the same as the bundle.'; }
+    else if (ccdv) { h.textContent = 'You\'re enrolled in CCDV-F'; sub.textContent = 'Add the architect exam bank at your enrolled price. Both banks together come to $79, the same as the bundle.'; }
     else { h.textContent = 'Pick the exam you are preparing for'; sub.textContent = 'One-time payment, lifetime access, and a 10-day money-back guarantee on every option.'; }
   }
   // (27 Oct 2026) The labels above are dollar labels; re-apply a currency the
@@ -197,8 +197,8 @@ function ccdvLive() { return CCDV_LAUNCHED === true; }
 // deactivated in Stripe until the launch day; an empty link must never fall
 // back to the CCAR-F link, so openPaymentModal() shows "not open yet" instead
 // of sending the buyer to the wrong product.
-const STRIPE_PAYMENT_LINK_CCDV   = 'https://buy.stripe.com/9B6bIUa96d5H1jX7VK3ks02';
-const STRIPE_PAYMENT_LINK_BUNDLE = 'https://buy.stripe.com/7sY9AMbda8PraUx5NC3ks03';
+const STRIPE_PAYMENT_LINK_CCDV   = 'https://buy.stripe.com/PLACEHOLDER_CCDV_49';
+const STRIPE_PAYMENT_LINK_BUNDLE = 'https://buy.stripe.com/PLACEHOLDER_BUNDLE_79';
 function paymentLinkFor(product) {
   if (product === 'ccdv')   return STRIPE_PAYMENT_LINK_CCDV;
   if (product === 'bundle') return STRIPE_PAYMENT_LINK_BUNDLE;
@@ -233,7 +233,7 @@ function productShort(product) { return product === 'ccdv' ? 'CCDV-F' : 'CCAR-F'
 // visitor does not own. An owner of the other product sees the upgrade price.
 function unlockLabel(product) {
   if (!ccdvLive()) return 'Unlock for $49';
-  if (product === 'ccdv') return owns('ccar') ? 'Add CCDV-F: $50' : 'Unlock for $69';
+  if (product === 'ccdv') return owns('ccar') ? 'Add CCDV-F: $30' : 'Unlock for $49';
   return owns('ccdv') ? 'Add CCAR-F: $30' : 'Unlock for $49';
 }
 // (9 Dec 2026) Labels for an owner of the other product. A CCDV-F owner who
@@ -1647,9 +1647,9 @@ function initAuthListener() {
 const CCDV_CARD_HTML = {
   'card-quick': '<div class="icon">⚡</div><h3>Quick Sprint <span class="lock-badge unlocked">FREE</span></h3><p><span class="when-free">A fast 10-question drill. Free accounts draw from a 28-question sample of the CCDV-F bank; enrolled accounts draw from all 500.</span><span class="when-enrolled">A fast 10-question drill drawn from the full 500-question CCDV-F bank. Great for daily practice.</span></p><div class="meta"><span>10 Questions</span><span>18 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'quick\', \'ccdv\')">Start Sprint</button>',
   'card-focused': '<div class="icon">🔥</div><h3>Focused Session <span class="lock-badge unlocked">5 FREE</span></h3><p><span class="when-free">A timed 20-question session from all 500 CCDV-F questions. The first five are free and come from the 28-question sample.</span><span class="when-enrolled">A timed 20-question session drawn from the full 500-question CCDV-F bank.</span></p><div class="meta"><span>20 Questions</span><span>35 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'focused\', \'ccdv\')">Start Session</button>',
-  'card-deep': '<div class="icon">🎯</div><h3>Deep Practice <span class="lock-badge">LOCKED</span></h3><p>A 30-question session drawn from all 500 questions across the eight domains, in one sitting.</p><div class="meta"><span>30 Questions</span><span>52 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'deep\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
-  'card-domain': '<div class="icon">📊</div><h3>Domain Drill <span class="lock-badge">LOCKED</span></h3><p>Practice one domain at a time: up to 20 questions, or the whole domain where it is smaller. Timed at the exam\'s own pace.</p><div class="meta"><span id="domain-drill-meta">20 Questions</span><span id="domain-drill-minutes">35 Minutes</span></div><select id="domain-drill-select" aria-label="Choose an exam domain to drill" onchange="updateDomainDrillMeta()"></select><button class="btn-primary btn-sm" onclick="startDomainDrill()">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
-  'card-full': '<div class="icon">🏆</div><h3>Full Mock Exam <span class="lock-badge">LOCKED</span></h3><p>70 questions in 120 minutes, drawn fresh each attempt at the domain weights of exam guide version 1.1, used for exams from December 7, 2026: 14 Applications, 12 Agents, 10 Prompt and Context, 8 Model Selection, 7 Eval, 7 Tools, 6 Claude Code, 6 Security. All 70 count toward your practice score; the exam itself scores 60 of its 70 items.</p><div class="meta"><span>70 Questions</span><span>120 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'full\', \'ccdv\')">Unlock for $69</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>'
+  'card-deep': '<div class="icon">🎯</div><h3>Deep Practice <span class="lock-badge">LOCKED</span></h3><p>A 30-question session drawn from all 500 questions across the eight domains, in one sitting.</p><div class="meta"><span>30 Questions</span><span>52 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'deep\', \'ccdv\')">Unlock for $49</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
+  'card-domain': '<div class="icon">📊</div><h3>Domain Drill <span class="lock-badge">LOCKED</span></h3><p>Practice one domain at a time: up to 20 questions, or the whole domain where it is smaller. Timed at the exam\'s own pace.</p><div class="meta"><span id="domain-drill-meta">20 Questions</span><span id="domain-drill-minutes">35 Minutes</span></div><select id="domain-drill-select" aria-label="Choose an exam domain to drill" onchange="updateDomainDrillMeta()"></select><button class="btn-primary btn-sm" onclick="startDomainDrill()">Unlock for $49</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>',
+  'card-full': '<div class="icon">🏆</div><h3>Full Mock Exam <span class="lock-badge">LOCKED</span></h3><p>70 questions in 120 minutes, drawn fresh each attempt at the domain weights of exam guide version 1.1, used for exams from December 7, 2026: 14 Applications, 12 Agents, 10 Prompt and Context, 8 Model Selection, 7 Eval, 7 Tools, 6 Claude Code, 6 Security. All 70 count toward your practice score; the exam itself scores 60 of its 70 items.</p><div class="meta"><span>70 Questions</span><span>120 Minutes</span></div><button class="btn-primary btn-sm" onclick="startTest(\'full\', \'ccdv\')">Unlock for $49</button><p class="dash-unlock-note">Unlocks every mode · 10-day money-back guarantee</p>'
 };
 const DASH_CARD_IDS = ['card-quick', 'card-focused', 'card-deep', 'card-domain', 'card-full'];
 let dashOriginal = null;        // {id: innerHTML} snapshot of the shipped CCAR-F cards, taken before the first swap
@@ -1705,17 +1705,17 @@ function renderDashProductTabs() {
   if (p === 'ccdv') {
     if (!owns('ccdv')) {
       html += owns('ccar')
-        ? '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCAR-F</div><h3>Add the developer exam to your prep</h3><p>500 more scenario-based questions across the eight CCDV-F domains, each explaining the correct answer and why every other option is wrong, plus a 70-question mock exam drawn fresh each attempt. It sits in this same dashboard, next to your CCAR-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccdv\')">Add CCDV-F: $50</button><p class="fine">Your CCAR-F price: $50 instead of $69, so both banks total $99. 10-day money-back guarantee.</p></div>'
+        ? '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCAR-F</div><h3>Add the developer exam to your prep</h3><p>500 more scenario-based questions across the eight CCDV-F domains, each explaining the correct answer and why every other option is wrong, plus a 70-question mock exam drawn fresh each attempt. It sits in this same dashboard, next to your CCAR-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccdv\')">Add CCDV-F: $30</button><p class="fine">Your CCAR-F price: $30 instead of $49, so both banks total $79. 10-day money-back guarantee.</p></div>'
         : '';
     }
     html += '<div class="dash-exam-strip"><span><b>70</b>items, 60 scored</span><span><b>120</b>minutes</span><span><b>Multiple choice</b>each item states how many to select</span><span><b>Scaled 720</b>to pass</span><span><b>8</b>domains</span><span class="strip-note">Section 4 of the exam guide (CCDV-F), version 1.1, for exams from December 7, 2026. Exams taken through December 6, 2026 follow version 1.0, with 53 items.' + (owns('ccdv') ? '' : ' Not sure which to start with? Try a free 10-question CCDV-F sprint and see the question style first.') + '</span></div>';
   } else if (!owns('ccar') && owns('ccdv')) {
-    html += '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCDV-F</div><h3>Add the architect exam to your prep</h3><p>500 scenario-based questions across the five CCAR-F domains, every one with a written explanation, a 60-question practice exam at the guide\'s weights and five lesson modules. It sits in this same dashboard, next to your CCDV-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccar\')">Add CCAR-F: $30</button><p class="fine">Your CCDV-F price: $30 instead of $49, so both banks total $99. 10-day money-back guarantee.</p></div>';
+    html += '<div class="dash-upsell"><div class="kicker">YOU\'RE ENROLLED IN CCDV-F</div><h3>Add the architect exam to your prep</h3><p>500 scenario-based questions across the five CCAR-F domains, every one with a written explanation, a 60-question practice exam at the guide\'s weights and five lesson modules. It sits in this same dashboard, next to your CCDV-F tab.</p><button class="btn-primary" onclick="openPaymentModal(\'ccar\')">Add CCAR-F: $30</button><p class="fine">Your CCDV-F price: $30 instead of $49, so both banks total $79. 10-day money-back guarantee.</p></div>';
   }
   html += dashOwnerLineHtml(p);   // (9 Dec 2026) owners of the open tab's product only
   host.innerHTML = html;
   foot.innerHTML = (!owns('ccar') && !owns('ccdv'))
-    ? '<div class="dash-bundle-line"><span><strong>Preparing for both exams?</strong> Get the CCAR-F and CCDV-F banks together for $99 and save $19.</span><button class="btn-primary btn-sm" onclick="openPaymentModal(\'bundle\')">Get both: $99</button><p class="fine">10-day money-back guarantee on every option.</p></div>'
+    ? '<div class="dash-bundle-line"><span><strong>Preparing for both exams?</strong> Get the CCAR-F and CCDV-F banks together for $79 and save $19.</span><button class="btn-primary btn-sm" onclick="openPaymentModal(\'bundle\')">Get both: $79</button><p class="fine">10-day money-back guarantee on every option.</p></div>'
     : (owns('ccar') && owns('ccdv') && p === 'ccdv') ? '<p class="dash-unlock-note">Your CCAR-F questions, lessons and progress stay exactly where they are, on the Architect tab.</p>' : '';
 }
 
@@ -5153,11 +5153,11 @@ function showFocusedPaywall() {
   const product = (currentTest && currentTest.product === 'ccdv') ? 'ccdv' : 'ccar';
   if (product === 'ccdv') {
     // B3: the Developer preview's paywall. A CCAR-F owner sees the upgrade price.
-    const label = owns('ccar') ? 'Add CCDV-F: $50' : 'Unlock full access: $69';
+    const label = owns('ccar') ? 'Add CCDV-F: $30' : 'Unlock full access: $49';
     document.getElementById('question-area').innerHTML = `
     <div class="q-paywall">
       <div class="q-paywall-icon">🔓</div>
-      <h2>You've seen the first 5. Unlock all 500 CCDV-F questions and timed exams for ${owns('ccar') ? '$50' : '$69'}</h2>
+      <h2>You've seen the first 5. Unlock all 500 CCDV-F questions and timed exams for ${owns('ccar') ? '$30' : '$49'}</h2>
       <p>All 500 scenario-based questions across the eight CCDV-F domains, five timed modes including the 70-question mock exam, each explaining the correct answer and why every other option is wrong.</p>
       <button class="btn-primary" onclick="openPaymentModal('ccdv')">${label}</button>
       <div class="q-paywall-sub">One-time payment · Lifetime access · 10-day money-back guarantee</div>
