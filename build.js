@@ -758,7 +758,7 @@ const faqPageQA = [
   },
   {
     q: "Aren't these questions just AI-generated? Why pay when I could generate my own?",
-    a: "You could generate a set of questions, and nothing about ours is secret. What you are paying for is the part a generator cannot do: a person has read every one of the 500 questions against the published CCAR-F (CCA-F) exam guide's task statements, and in November 2026 we re-checked the questions most likely to go out of date against the official documentation and corrected the ones that had changed. Every answer carries a written explanation of why it is right, not just the answer key. And the full-length mock draws its 60 questions from that bank at the guide's published domain weights on every attempt, so the mock is shaped by the published weights rather than by whatever a generator happened to produce."
+    a: "You could generate a set of questions, and nothing about ours is secret. What you are paying for is the part a generator cannot do: a person has read every one of the 500 questions against the published CCAR-F (CCA-F) exam guide's task statements. In November 2026 we also re-checked the questions most likely to go out of date against the official documentation and corrected the ones that had changed. Every answer carries a written explanation of why it is right, not just the answer key. And the full-length mock draws its 60 questions from that bank at the guide's published domain weights on every attempt, so the mock is shaped by the published weights rather than by whatever a generator happened to produce."
   },
   {
     q: 'Is this site affiliated with Anthropic?',
