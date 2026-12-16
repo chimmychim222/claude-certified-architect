@@ -330,8 +330,8 @@ async function fireGA4PurchaseEvent(sessionId, ga4ClientId, uid, gclidAw, ga4Ses
                 currency:       'USD',
                 transaction_id: sessionId,
               },
-              // value and items per product (49 cca_exam_prep, 69 ccdv_exam_prep,
-              // 99 cca_ccdv_bundle). An absent products list reads as ccar: today's 49.
+              // value and items per product (49 cca_exam_prep, 49 ccdv_exam_prep,
+              // 79 cca_ccdv_bundle). An absent products list reads as ccar: today's 49.
               ga4ProductParams(products),
               // B3: the amount Stripe actually charged (an upgrade pays 30);
               // absent on the pending-claim path, where the product price stands.
@@ -392,8 +392,8 @@ const PRODUCT_LINKS = {};
 Object.keys(PRODUCT_LINK_ENV).forEach(k => { const id = String(process.env[k] || '').trim(); if (id) PRODUCT_LINKS[id] = PRODUCT_LINK_ENV[k]; });
 const PRODUCT_GA4 = {
   ccar:   { value: 49, item_id: 'cca_exam_prep',   item_name: 'CCA Exam Prep' },
-  ccdv:   { value: 69, item_id: 'ccdv_exam_prep',  item_name: 'CCDV Exam Prep' },
-  bundle: { value: 99, item_id: 'cca_ccdv_bundle', item_name: 'CCA + CCDV Bundle' },
+  ccdv:   { value: 49, item_id: 'ccdv_exam_prep',  item_name: 'CCDV Exam Prep' },
+  bundle: { value: 79, item_id: 'cca_ccdv_bundle', item_name: 'CCA + CCDV Bundle' },
 };
 const KNOWN_PRODUCTS = ['ccar', 'ccdv'];
 // Dedupes and drops unknown values. An empty or absent list reads as ccar, so a
