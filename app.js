@@ -1211,26 +1211,29 @@ function whenAuthSettled() { return Promise.race([authSettled, sleepMs(AUTH_SETT
 // shows it from first paint, or a click in the first second). Until then it
 // is drawn as for a visitor who owns nothing: the Architect tab, LOCKED cards
 // and "Unlock for $49". An owner of CCDV-F alone, whose tab is the Developer
-// one, saw that for about 0.7 s on each load. Now, when this browser's notes
-// say that an owner of CCDV-F alone is signed in (cca_logged_in is set and
-// cca_products is 'ccdv'; both are written at every sign-in answer), the
-// dashboard shows its title and one neutral line while the first answer of
-// the page load is awaited, and the tabs, cards and offers appear when the
-// answer is in, on the owned tab (the code that picks the tab is unchanged).
-// The notes decide only WHETHER to wait, never what is shown: that comes from
-// the ID token alone, so notes left behind by an earlier sign-in cost a short
-// wait and nothing else. Every other visitor (signed out, an account that owns
-// nothing, an owner of CCAR-F alone, an owner of both) gets the dashboard
-// exactly as before, with no wait. The dashboard is drawn underneath as before
-// and only kept out of view (one class on the section), so nothing in the
-// drawing code changed. The wait ends when the first answer is in
-// (settleAuth), when Firebase cannot be loaded (the catch in the loader), or
-// after AUTH_SETTLE_MAX_MS, and it never comes back on the same page load, so
-// a sign-in or sign-out later on the page behaves as before.
+// one, saw that for about 0.7 s on each load, and an owner of CCAR-F (alone or
+// with CCDV-F) saw the LOCKED cards and the price for about half a second.
+// Now, when this browser's notes mark a signed-in owner (cca_logged_in is set
+// and cca_products is 'ccar', 'ccdv' or 'both'; both are written at every
+// sign-in answer), the dashboard shows its title and one neutral line while
+// the first answer of the page load is awaited, and the tabs, cards and
+// offers appear when the answer is in, on the owned tab (the code that picks
+// the tab is unchanged). The first commit of the branch waited for the note
+// of CCDV-F alone; the owner widened it to all three the same day (second
+// commit). The notes decide only WHETHER to wait, never what is shown: that
+// comes from the ID token alone, so notes left behind by an earlier sign-in
+// cost a short wait and nothing else. A signed-out visitor (no cca_logged_in)
+// and a free signed-in account (no cca_products) get the dashboard exactly as
+// before, with no wait. The dashboard is drawn underneath as before and only
+// kept out of view (one class on the section), so nothing in the drawing
+// code changed. The wait ends when the first answer is in (settleAuth), when
+// Firebase cannot be loaded (the catch in the loader), or after
+// AUTH_SETTLE_MAX_MS, and it never comes back on the same page load, so a
+// sign-in or sign-out later on the page behaves as before.
 let authKnown = false;
 let dashPendingOver = false, dashPendingTimer = null;
-function ccdvOwnerNote() { try { return !!localStorage.getItem('cca_logged_in') && localStorage.getItem('cca_products') === 'ccdv'; } catch (e) { return false; } }
-function dashPending() { return !authKnown && !dashPendingOver && ccdvOwnerNote(); }
+function ownerNote() { try { const p = localStorage.getItem('cca_products'); return !!localStorage.getItem('cca_logged_in') && (p === 'ccar' || p === 'ccdv' || p === 'both'); } catch (e) { return false; } }
+function dashPending() { return !authKnown && !dashPendingOver && ownerNote(); }
 function endDashPending() { dashPendingOver = true; syncDashPending(); }
 function syncDashPending() {
   try {
