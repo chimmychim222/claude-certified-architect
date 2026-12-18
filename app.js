@@ -1304,7 +1304,7 @@ function qlStylesOnce() {
   const ui = "font-family:-apple-system,system-ui,'Segoe UI',sans-serif";
   st.textContent = '#dashboard-section.ql-on .container>.section-sub,#dashboard-section.ql-on .container>.dash-diagnostic-hint,#dashboard-section.ql-on .container>.dash-grid,#dashboard-section.ql-on #dash-product-foot,#dashboard-section.ql-on #dash-owner-line,#dashboard-section.ql-on .dash-exam-strip{display:none!important}'
     + '#ql-host{margin:0 0 48px}'
-    + '.ql-intro{margin:0 0 16px;color:var(--text2);font-size:.95rem;line-height:1.55}'
+    + '.ql-intro{margin:0 0 16px;color:var(--text2);font-size:.95rem;line-height:1.55;text-wrap:balance}'
     + '.ql-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}'
     + '.ql-tools button{' + ui + ';font-size:.85rem;font-weight:600;min-height:44px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}'
     + '.ql-count{' + ui + ';margin-left:auto;color:var(--text2);font-size:.9rem}'
@@ -1440,7 +1440,7 @@ function qlBuild(host, product, data) {
   count.id = 'ql-count';
   tools.appendChild(count);
   frag.appendChild(tools);
-  frag.appendChild(mk('p', 'ql-intro', 'All ' + total + ' ' + def.short + ' questions, grouped by exam domain. Open any question to answer it. The answer and the explanation show only after you answer.'));
+  frag.appendChild(mk('p', 'ql-intro', 'All ' + total + ' ' + def.short + ' questions, grouped by exam domain. Open any question to answer it. The answer and the explanation show only after you answer. Questions marked Answered are ones you\'ve already answered in a practice session.'));
   data.groups.forEach(function (g, gi) {
     const sec = mk('div', 'ql-group'), h = mk('h3'), btn = mk('button', 'ql-gbtn');   // a div: the page's own rule for section elements adds a tall padding
     btn.type = 'button';
