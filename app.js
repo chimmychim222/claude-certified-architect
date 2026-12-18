@@ -1266,11 +1266,24 @@ function qlFirstLine(s) {
   const head = t.slice(0, QL_FIRST_CHARS + 1), sp = head.lastIndexOf(' ');
   return (sp > 60 ? head.slice(0, sp) : t.slice(0, QL_FIRST_CHARS)).replace(/[\s,;:.]+$/, '') + '\u2026';
 }
+// The order of the domain groups is the official exam guide's own (Domain 1,
+// 2, ...), written here by the bank's domain key. CCAR-F exam guide version
+// 1.1, blueprint table: Agentic Architecture 1, Tool Design 2, Claude Code
+// Configuration 3, Prompt Engineering 4, Context Management 5. PROGRESS_DOMAINS
+// is in the bank's own order, which has Tool Design fourth, so it is not used
+// for the order here. CCDV-F exam guide version 1.1: Domains 1 to 8 as below,
+// the order CCDV_DOMAINS also has. A domain missing from this table would be
+// added after the listed ones, never dropped.
+const QL_GUIDE_ORDER = {
+  ccar: ['Agentic Architecture & Orchestration', 'Tool Design & MCP Integration', 'Claude Code Configuration', 'Prompt Engineering & Structured Output', 'Context Management & Reliability'],
+  ccdv: ['Agents and Workflows', 'Applications and Integration', 'Claude Code', 'Eval, Testing, and Debugging', 'Model Selection and Optimization', 'Prompt and Context Engineering', 'Security and Safety', 'Tools and MCPs'],
+};
 // The rows and the domain groups of a loaded bank. Each row is built field by
 // field: the bank item itself (with its answer and explanation) is never
 // copied or kept here.
 function qlRowsFor(product, bank) {
-  const order = (productDef(product).domains || []).map(function (d) { return d.key; });
+  const order = (QL_GUIDE_ORDER[product] || []).slice();
+  (productDef(product).domains || []).forEach(function (d) { if (order.indexOf(d.key) === -1) order.push(d.key); });
   bank.forEach(function (q) { if (order.indexOf(q.d) === -1) order.push(q.d); });
   const rows = [], groups = [];
   order.forEach(function (key) {
