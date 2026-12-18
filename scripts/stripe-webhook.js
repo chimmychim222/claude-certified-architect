@@ -512,7 +512,7 @@ function buildGuestAccessEmail(toEmail, products, paid) {
   // to find on a statement. The money-back guarantee paragraph that stood
   // before the reply line was removed (owner, 12 Dec 2026).
   const stmt    = paid ? `If you paid by card, this payment appears on your statement as ${GUEST_ACCESS_STATEMENT}.` : '';
-  const modes   = `Once you are in, your ${bank} come to you shuffled through the practice modes on your dashboard, with questions you haven't seen shown first. You can also browse every question by domain there, with each answer shown only after you answer.`;
+  const modes   = `Once you are in, your ${bank} come to you shuffled through the practice modes on your dashboard, with questions you haven't seen shown first. You can also browse every question by domain there and answer any one you pick.`;
   const done    = 'If you have already created your account with this email, you are all set: log in and your access is there.';
   const help    = 'If anything does not work, just reply to this email and we will help.';
   const reason  = 'You are receiving this email because a purchase was made with this address on claudecertifiedarchitects.com.';
