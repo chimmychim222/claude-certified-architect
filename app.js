@@ -266,7 +266,7 @@ function syncUpgradeLabels() {
     const price = label.slice(label.lastIndexOf('$'));   // the upgrade price as the label states it
     const els = [];
     const add = function (e) { if (e && els.indexOf(e) === -1) els.push(e); };
-    add(document.getElementById('hero-buy-btn'));                              // homepage hero
+    try { syncHeroCcdvOwner(); } catch (e) {}                                  // homepage hero: its own routine (18 Dec 2026), see below
     const welcome = document.getElementById('auth-welcome');
     if (welcome) add(welcome.querySelector('.btn-primary'));                   // sign-up welcome box (homepage and /diagnostic/)
     document.querySelectorAll('button[onclick*="buyNow()"]').forEach(add);     // /diagnostic/
@@ -288,6 +288,48 @@ function syncUpgradeLabels() {
       if (full) setUpgradeLabel(anchor, on, full.replace('$49 now', function () { return price + ' now'; }));
     }
   } catch (e) {}
+}
+// (18 Dec 2026) CCDV-F-ONLY OWNER, HOMEPAGE. A signed-in owner of CCDV-F alone
+// read "Add CCAR-F: $30" on the homepage's main button and had no button to
+// the questions they had paid for. For that owner, and for nobody else, the
+// main button (#hero-buy-btn) reads "Go to my CCDV-F questions" and opens the
+// dashboard on the Developer tab, and one line under the button row says where
+// the questions are. The test is the one the upgrade labels use
+// (upgradeToCcar(): signed in, and the products claim of the ID token says
+// ccdv and not ccar). The browser notes (cca_products, cca_enrolled,
+// cca_logged_in) are never read for it, so a note left behind by an earlier
+// sign-in changes nothing here. The markup's label (data-full-label, as for
+// the upgrade labels) and its click handler are kept and put back as soon as
+// the visitor is no longer in that case (sign-out, another account, CCAR-F
+// bought). The lower "Add CCAR-F: $30" button and the pricing cards are not
+// touched, and no HTML file is changed: the line is created here.
+const HERO_CCDV_LABEL = 'Go to my CCDV-F questions';
+function ccdvOnlyOwner() { return upgradeToCcar(); }
+function goToCcdvQuestions() { if (ccdvLive()) activeProduct = 'ccdv'; showSection('dashboard'); }
+function syncHeroCcdvOwner() {
+  const btn = document.getElementById('hero-buy-btn');
+  if (!btn) return;
+  const on = ccdvOnlyOwner();
+  setUpgradeLabel(btn, on, HERO_CCDV_LABEL);
+  let line = document.getElementById('hero-ccdv-line');
+  if (on) {
+    if (!btn.__ccdvOwner) { btn.__buyClick = btn.onclick; btn.__ccdvOwner = true; }
+    btn.onclick = goToCcdvQuestions;
+    if (!line) {
+      line = document.createElement('div');
+      line.id = 'hero-ccdv-line';
+      line.style.cssText = "margin:14px 0 0;text-align:center;font-family:-apple-system,system-ui,'Segoe UI',sans-serif;font-size:.95rem;font-weight:600;color:var(--text)";
+      const row = btn.closest('.hero-btns') || btn;
+      row.parentNode.insertBefore(line, row.nextSibling);
+    }
+    let n = 500;
+    try { n = productDef('ccdv').items || 500; } catch (e) {}
+    const text = 'Your ' + n + ' CCDV-F questions are on the Developer tab.';
+    if (line.textContent !== text) line.textContent = text;
+  } else {
+    if (btn.__ccdvOwner) { btn.onclick = btn.__buyClick || function () { openPaymentModal(); }; btn.__buyClick = null; btn.__ccdvOwner = false; }
+    if (line) line.remove();
+  }
 }
 // (9 Dec 2026) One line for the owner of the product on the open dashboard
 // tab, placed just above the practice modes: where the questions of the bank
@@ -551,6 +593,7 @@ document.addEventListener('DOMContentLoaded', function() {
     checkPaymentSuccess();
   } catch(e) {
     console.warn('Firebase not configured yet. Auth features disabled.', e);
+    try { endDashPending(); } catch (e2) {}   // (18 Dec 2026) no answer will come: show the dashboard as before
   }
   })();
   }
@@ -1160,9 +1203,64 @@ let enrolled = false;
 // Capped so a page whose Firebase never answers still settles.
 let authSettledResolve = null;
 const authSettled = new Promise(function (r) { authSettledResolve = r; });
-function settleAuth() { if (authSettledResolve) { authSettledResolve(); authSettledResolve = null; } }
+function settleAuth() { authKnown = true; if (authSettledResolve) { authSettledResolve(); authSettledResolve = null; } syncDashPending(); }
 const AUTH_SETTLE_MAX_MS = 10000;
 function whenAuthSettled() { return Promise.race([authSettled, sleepMs(AUTH_SETTLE_MAX_MS)]); }
+// (18 Dec 2026) DASHBOARD, NO FLASH OF THE WRONG TAB. The dashboard can be on
+// screen before the sign-in answer is in (the menu address /?hub=practice-tests
+// shows it from first paint, or a click in the first second). Until then it
+// is drawn as for a visitor who owns nothing: the Architect tab, LOCKED cards
+// and "Unlock for $49". An owner of CCDV-F alone, whose tab is the Developer
+// one, saw that for about 0.7 s on each load. Now, when this browser's notes
+// say that an owner of CCDV-F alone is signed in (cca_logged_in is set and
+// cca_products is 'ccdv'; both are written at every sign-in answer), the
+// dashboard shows its title and one neutral line while the first answer of
+// the page load is awaited, and the tabs, cards and offers appear when the
+// answer is in, on the owned tab (the code that picks the tab is unchanged).
+// The notes decide only WHETHER to wait, never what is shown: that comes from
+// the ID token alone, so notes left behind by an earlier sign-in cost a short
+// wait and nothing else. Every other visitor (signed out, an account that owns
+// nothing, an owner of CCAR-F alone, an owner of both) gets the dashboard
+// exactly as before, with no wait. The dashboard is drawn underneath as before
+// and only kept out of view (one class on the section), so nothing in the
+// drawing code changed. The wait ends when the first answer is in
+// (settleAuth), when Firebase cannot be loaded (the catch in the loader), or
+// after AUTH_SETTLE_MAX_MS, and it never comes back on the same page load, so
+// a sign-in or sign-out later on the page behaves as before.
+let authKnown = false;
+let dashPendingOver = false, dashPendingTimer = null;
+function ccdvOwnerNote() { try { return !!localStorage.getItem('cca_logged_in') && localStorage.getItem('cca_products') === 'ccdv'; } catch (e) { return false; } }
+function dashPending() { return !authKnown && !dashPendingOver && ccdvOwnerNote(); }
+function endDashPending() { dashPendingOver = true; syncDashPending(); }
+function syncDashPending() {
+  try {
+    const dash = document.getElementById('dashboard-section');
+    if (!dash) return;
+    let line = document.getElementById('dash-pending-line');
+    if (dashPending()) {
+      if (!document.getElementById('dash-pending-style')) {
+        const st = document.createElement('style');
+        st.id = 'dash-pending-style';
+        st.textContent = '#dashboard-section.dash-pending .container>:not(.section-title):not(#dash-pending-line):not(#bank-load-error){display:none!important}#dash-pending-line{text-align:center;color:var(--text2);font-size:1rem;margin:0 auto;padding:28px 0 160px}';
+        document.head.appendChild(st);
+      }
+      if (!line) {
+        line = document.createElement('p');
+        line.id = 'dash-pending-line';
+        line.setAttribute('role', 'status');
+        line.textContent = 'Loading your practice tests\u2026';
+        const title = dash.querySelector('.section-title');
+        if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling); else dash.appendChild(line);
+      }
+      dash.classList.add('dash-pending');
+      if (!dashPendingTimer) dashPendingTimer = setTimeout(endDashPending, AUTH_SETTLE_MAX_MS);
+    } else {
+      dash.classList.remove('dash-pending');
+      if (line) line.remove();
+      if (dashPendingTimer) { clearTimeout(dashPendingTimer); dashPendingTimer = null; }
+    }
+  } catch (e) {}
+}
 // The lesson plan shown to a visitor who is not entitled: titles only, no read.
 const LESSON_PLAN_TITLES = ['Agentic Architecture &amp; Orchestration', 'Claude Code Configuration', 'Prompt Engineering &amp; Structured Output', 'Tool Design &amp; MCP Integration', 'Context Management &amp; Reliability'];
 function lessonPlanPreviewHtml() {
@@ -1701,7 +1799,10 @@ function renderDashProductTabs() {
   if (!foot) { foot = document.createElement('div'); foot.id = 'dash-product-foot'; grid.parentNode.insertBefore(foot, grid.nextSibling); }
   const p = activeProduct;
   const tab = (code, label) => '<button type="button" aria-pressed="' + (p === code) + '" onclick="setDashProduct(\'' + code + '\')">' + label + (owns(code) ? ' ✓ Enrolled' : code === 'ccdv' ? '<span class="tab-new">NEW</span>' : '') + '</button>';
-  let html = '<div class="dash-product-tabs" role="group" aria-label="Choose the exam you are preparing for">' + tab('ccar', 'Architect (CCAR-F)') + tab('ccdv', 'Developer (CCDV-F)') + '</div>';
+  // (18 Dec 2026) An owner of CCDV-F alone gets the Developer tab listed first;
+  // everyone else keeps Architect first. Same two buttons, order only.
+  const tabArch = tab('ccar', 'Architect (CCAR-F)'), tabDev = tab('ccdv', 'Developer (CCDV-F)');
+  let html = '<div class="dash-product-tabs" role="group" aria-label="Choose the exam you are preparing for">' + (ccdvOnlyOwner() ? tabDev + tabArch : tabArch + tabDev) + '</div>';
   if (p === 'ccdv') {
     if (!owns('ccdv')) {
       html += owns('ccar')
@@ -1723,6 +1824,7 @@ function updateDashCards() {
   // B3: one product at a time. Before the launch activeProduct is always ccar
   // and the two helpers below are no-ops, so this is the single-product code.
   if (!ccdvLive()) activeProduct = 'ccar';
+  syncDashPending();   // (18 Dec 2026) kept out of view while the first sign-in answer is awaited; see DASHBOARD, NO FLASH
   renderDashProductTabs();
   applyDashCardCopy(activeProduct);
   const product = activeProduct;
