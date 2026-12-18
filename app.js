@@ -223,7 +223,7 @@ function applyProductClaims(claims) {
   if (ownsAny()) clearPaidFlag();
   try { if (ownsAny()) localStorage.setItem('cca_products', owns('ccar') && owns('ccdv') ? 'both' : owns('ccdv') ? 'ccdv' : 'ccar'); else localStorage.removeItem('cca_products'); } catch (e) {}
 }
-function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} try { renderSeenLine(null); } catch (e) {} try { syncUpgradeLabels(); } catch (e) {} }
+function resetOwnership() { ownedProducts = { ccar: false, ccdv: false }; activeProduct = 'ccar'; try { seenForgetAll(); } catch (e) {} try { qlForget(); } catch (e) {} try { renderSeenLine(null); } catch (e) {} try { syncUpgradeLabels(); } catch (e) {} }
 // The dashboard and the progress view show one product at a time.
 let activeProduct = 'ccar';
 function productOf(x) { return (ccdvLive() && x === 'ccdv') ? 'ccdv' : 'ccar'; }
@@ -1193,6 +1193,475 @@ function seenFlush(t, mode) {
   } catch (e) {}
 }
 // ═══════════════════════════════════════
+// QUESTION LIST (18 Dec 2026)
+// ═══════════════════════════════════════
+// "All 500 questions": the owner of a product can look through its whole bank
+// on the dashboard, grouped by exam domain, and open any one question in the
+// practice screen. The way in is a card, "All 500 questions", made here with
+// the markup and the classes of the practice-mode cards and placed first in
+// the card row of an owned product (button "Browse all 500"); the list then
+// takes the place of the cards, with "Back to practice modes" above it. A
+// bundle owner has the card on both tabs. On the tab of a product the account
+// does not own there is no card and no list.
+//
+// Who sees it: qlAllowed(). A signed-in account, after the first sign-in
+// answer of the page, whose ID token says it owns the product (ownedProducts
+// is written from the token by applyProductClaims(), or by markEnrolled()
+// after a positive answer; never from a note kept in the browser). The rows
+// themselves come from activeBank(), which the Firestore rules open to an
+// owning token only, so a list cannot be filled for anyone else.
+//
+// What a row holds: its number in the list (1 to 500 by position: the
+// product's domains in their usual order, bank order inside a domain), the
+// bank's item number, the domain and about the first 100 characters of the
+// question. Nothing else. The list's objects (qlData) and its markup never
+// hold an answer, an option or an explanation; the only data attributes are
+// the row number and the group number.
+//
+// Status: "Answered" or "Not yet", read from the seen record of UNSEEN FIRST
+// (the current round through the bank, the same list the Progress line
+// counts). No new storage. Where no usable record exists the status is left
+// out. A question answered from the list is recorded as seen through the same
+// seenMark() the practice modes use.
+//
+// Opening a row shows that one question in the practice screen. The answer
+// and the explanation appear once the answer is complete (the reveal the free
+// preview has always used; a multiple-response item reveals when the stated
+// number of options is chosen). No attempt is saved: finishTest() is never
+// reached for a list question, so readiness, attempt count and domain mastery
+// on the Progress page do not move. The practice screen carries "Back to
+// list" and "Next in list" in place of its own buttons, through one class on
+// the section and three buttons made here; they are taken away again before
+// any practice mode draws its first question (qlChrome()).
+//
+// QL_ENABLED = false turns the whole block off. Every call into this block
+// from the code around it is wrapped, so a fault here cannot stop a practice
+// mode, the dashboard or a sign-in.
+const QL_ENABLED = true;
+const QL_FIRST_CHARS = 100;                  // about this much of a question is shown in its row, cut at a word
+let qlOpen = false;                          // the dashboard shows the list in place of the practice modes (the open tab's product)
+let qlHostTag = '';                          // account and product the list on screen was built for
+let qlPaintNo = 0;                           // a later paint makes the answer of an earlier one void
+let qlChromeOn = false;                      // the practice screen carries the list's buttons
+let qlRevealRow = 0;                         // a row to bring back into view once the list is on screen
+const qlData = {};                           // account:product -> { rows, groups }; rows are { n, i, d, t } and nothing more
+const qlExpanded = { ccar: {}, ccdv: {} };   // product -> { domain key: true } for the groups left open on this page
+
+function qlAllowed(product) {
+  try {
+    if (!QL_ENABLED || !currentUser || !authKnown) return false;
+    if (product !== 'ccar' && product !== 'ccdv') return false;
+    if (product === 'ccdv' && !ccdvLive()) return false;
+    return ownedProducts[product] === true && owns(product);
+  } catch (e) { return false; }
+}
+function qlTag(product) { return currentUser ? currentUser.uid + ':' + product : ''; }
+// The start of a question as plain text: tags and entities out, spaces
+// joined, cut at a word at about QL_FIRST_CHARS characters.
+function qlFirstLine(s) {
+  let t = String(s == null ? '' : s).replace(/<[^>]*>/g, ' ');
+  if (t.indexOf('&') !== -1) { try { const ta = document.createElement('textarea'); ta.innerHTML = t; t = ta.value; } catch (e) {} }
+  t = t.replace(/\s+/g, ' ').trim();
+  if (t.length <= QL_FIRST_CHARS) return t;
+  const head = t.slice(0, QL_FIRST_CHARS + 1), sp = head.lastIndexOf(' ');
+  return (sp > 60 ? head.slice(0, sp) : t.slice(0, QL_FIRST_CHARS)).replace(/[\s,;:.]+$/, '') + '\u2026';
+}
+// The rows and the domain groups of a loaded bank. Each row is built field by
+// field: the bank item itself (with its answer and explanation) is never
+// copied or kept here.
+function qlRowsFor(product, bank) {
+  const order = (productDef(product).domains || []).map(function (d) { return d.key; });
+  bank.forEach(function (q) { if (order.indexOf(q.d) === -1) order.push(q.d); });
+  const rows = [], groups = [];
+  order.forEach(function (key) {
+    const g = { key: key, label: domainLabel(key), from: rows.length + 1, count: 0 };
+    bank.forEach(function (q) {
+      if (q.d !== key || typeof q.i !== 'number') return;
+      rows.push({ n: rows.length + 1, i: q.i, d: key, t: qlFirstLine(q.q) });
+      g.count++;
+    });
+    if (g.count) groups.push(g);
+  });
+  return { rows: rows, groups: groups };
+}
+function qlStylesOnce() {
+  if (document.getElementById('ql-style')) return;
+  const st = document.createElement('style');
+  st.id = 'ql-style';
+  const ui = "font-family:-apple-system,system-ui,'Segoe UI',sans-serif";
+  st.textContent = '#dashboard-section.ql-on .container>.section-sub,#dashboard-section.ql-on .container>.dash-diagnostic-hint,#dashboard-section.ql-on .container>.dash-grid,#dashboard-section.ql-on #dash-product-foot,#dashboard-section.ql-on #dash-owner-line,#dashboard-section.ql-on .dash-exam-strip{display:none!important}'
+    + '#ql-host{margin:0 0 48px}'
+    + '.ql-intro{margin:0 0 16px;color:var(--text2);font-size:.95rem;line-height:1.55}'
+    + '.ql-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}'
+    + '.ql-tools button{' + ui + ';font-size:.85rem;font-weight:600;min-height:44px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}'
+    + '.ql-count{' + ui + ';margin-left:auto;color:var(--text2);font-size:.9rem}'
+    + '.ql-group{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin:0 0 10px;overflow:hidden}'
+    + '.ql-group h3{margin:0;font:inherit}'
+    + '.ql-gbtn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:14px;row-gap:2px;align-items:center;width:100%;min-height:56px;padding:12px 16px;border:0;background:none;color:var(--text);font:inherit;font-weight:600;font-size:1rem;text-align:left;cursor:pointer}'
+    + '.ql-gbtn:hover,.ql-row:hover{background:var(--surface2)}'
+    + '.ql-gname{min-width:0;overflow-wrap:anywhere}'
+    + '.ql-gcount{' + ui + ';color:var(--text2);font-weight:500;font-size:.85rem;white-space:nowrap}'
+    + '.ql-chev{width:9px;height:9px;margin:0 4px 4px;border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);transform:rotate(45deg)}'
+    + '.ql-gbtn[aria-expanded="true"] .ql-chev{transform:rotate(225deg);margin:4px 4px 0}'
+    + '.ql-rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--border)}'
+    + '.ql-rows[hidden]{display:none}'
+    + '.ql-rows li{margin:0;padding:0;border-bottom:1px solid var(--border)}'
+    + '.ql-rows li:last-child{border-bottom:0}'
+    + '.ql-row{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;min-height:48px;padding:10px 16px;border:0;background:none;color:var(--text);font:inherit;font-size:.92rem;line-height:1.45;text-align:left;cursor:pointer}'
+    + '.ql-num{' + ui + ';color:var(--text3);font-weight:600;font-variant-numeric:tabular-nums}'
+    + '.ql-text{min-width:0;overflow-wrap:anywhere}'
+    + '.ql-st{' + ui + ';font-size:.72rem;font-weight:700;letter-spacing:.3px;padding:3px 9px;border-radius:10px;white-space:nowrap;border:1px solid var(--border);color:var(--text3)}'
+    + '.ql-st.ql-done{color:var(--green);border-color:rgba(45,122,95,.3);background:rgba(45,122,95,.08)}'
+    + '.ql-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
+    + '@media(max-width:560px){.ql-tools [data-ql="modes"]{flex-basis:100%}.ql-count{margin-left:0;flex-basis:100%}.ql-gbtn{grid-template-columns:minmax(0,1fr) auto}.ql-gcount{grid-column:1;grid-row:2;white-space:normal}.ql-chev{grid-column:2;grid-row:1 / span 2}.ql-row{grid-template-columns:2.6em minmax(0,1fr);padding:10px 12px}.ql-st{grid-column:2;justify-self:start}}'
+    + '#test-section.ql-mode .test-header>button:not(#ql-back-top),#test-section.ql-mode #prev-btn,#test-section.ql-mode #next-btn,#test-section.ql-mode #question-dots,#test-section.ql-mode #test-timer{display:none!important}'
+    + '#ql-back-top,#ql-back-btn,#ql-next-btn{min-height:44px}';
+  document.head.appendChild(st);
+}
+// The card, first in the card row, for an owner of the open tab's product
+// only; taken out of the page for everyone else. Same markup and classes as
+// the five practice-mode cards (icon, title with the ENROLLED badge, one line,
+// button), so the page's own card styles apply and nothing is styled here.
+function qlCardSync(dash, product) {
+  const grid = dash.querySelector('.dash-grid');
+  let card = document.getElementById('card-all');
+  if (!grid || !qlAllowed(product)) { if (card) card.remove(); return; }
+  const n = productDef(product).items || 500;
+  if (!card) { card = document.createElement('div'); card.className = 'dash-card'; card.id = 'card-all'; }
+  if (card.getAttribute('data-for') !== product) {
+    card.innerHTML = '<div class="icon">\uD83D\uDCDA</div><h3>All ' + n + ' questions <span class="lock-badge unlocked">ENROLLED</span></h3><p>Browse every question by domain and pick any one to answer.</p><button class="btn-primary btn-sm" onclick="setQuestionListView(true)">Browse all ' + n + '</button>';
+    card.setAttribute('data-for', product);
+  }
+  if (grid.firstElementChild !== card) grid.insertBefore(card, grid.firstChild);
+}
+function setQuestionListView(on) {
+  qlOpen = !!on && qlAllowed(activeProduct);
+  updateDashCards();
+  try { const b = qlOpen ? document.querySelector('#ql-host [data-ql="modes"]') : document.querySelector('#card-all button'); if (b) b.focus({ preventScroll: true }); } catch (e) {}
+  // The list opens at the top of the dashboard (title, tabs, then the list); going back lands on the card it was opened from.
+  try {
+    if (qlOpen) window.scrollTo({ top: 0, behavior: 'instant' });
+    else { const c = document.getElementById('card-all'); if (c && c.getClientRects().length) c.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+  } catch (e) {}
+  if (qlOpen) { try { if (typeof gtag !== 'undefined') gtag('event', 'question_list_view', { product: activeProduct }); } catch (e) {} }
+}
+// Puts the card and the list on the dashboard, or takes them away. Runs at
+// the end of every dashboard drawing (renderDashProductTabs()), so a sign-out,
+// a tab change or a lost entitlement removes both at once.
+function qlSync() {
+  const dash = document.getElementById('dashboard-section');
+  if (!dash) return;
+  const product = activeProduct;
+  if (qlOpen && !qlAllowed(product)) qlOpen = false;
+  qlCardSync(dash, product);
+  let host = document.getElementById('ql-host');
+  if (!qlOpen) {
+    dash.classList.remove('ql-on');
+    if (host) host.remove();
+    qlHostTag = ''; qlRevealRow = 0;
+    return;
+  }
+  qlStylesOnce();
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'ql-host';
+    host.addEventListener('click', qlClick);
+    qlHostTag = '';
+  }
+  const head = document.getElementById('dash-product-head'), grid = dash.querySelector('.dash-grid');
+  if (head && head.parentNode) { if (host.previousSibling !== head) head.parentNode.insertBefore(host, head.nextSibling); }
+  else if (grid && grid.parentNode) { if (host.nextSibling !== grid) grid.parentNode.insertBefore(host, grid); }
+  else { qlOpen = false; dash.classList.remove('ql-on'); return; }
+  dash.classList.add('ql-on');
+  const tag = qlTag(product);
+  if (qlHostTag !== tag) { qlHostTag = tag; qlPaint(host, product, tag); }
+  else qlStatus(product, tag);
+}
+// "Back to practice modes" on a row of its own, for the list while it loads
+// and when it cannot be loaded (the built list has the button in its own row).
+function qlBackRow() {
+  const row = document.createElement('div'), b = document.createElement('button');
+  row.className = 'ql-tools';
+  b.type = 'button';
+  b.setAttribute('data-ql', 'modes');
+  b.textContent = '\u2190 Back to practice modes';
+  row.appendChild(b);
+  return row;
+}
+function qlPaint(host, product, tag) {
+  const no = ++qlPaintNo;
+  const still = function () { return no === qlPaintNo && qlOpen && qlHostTag === tag && qlTag(activeProduct) === tag && qlAllowed(product) && document.getElementById('ql-host') === host; };
+  const refocus = function (had) { if (!had) return; try { const b = host.querySelector('[data-ql="modes"]'); if (b) b.focus({ preventScroll: true }); } catch (e) {} };
+  host.textContent = '';
+  host.appendChild(qlBackRow());
+  const wait = document.createElement('p');
+  wait.className = 'ql-intro';
+  wait.setAttribute('role', 'status');
+  wait.textContent = 'Loading your questions\u2026';
+  host.appendChild(wait);
+  activeBank(product).then(function (r) {
+    if (!still()) return;
+    const data = qlData[tag] || (qlData[tag] = qlRowsFor(product, r.bank));
+    const had = host.contains(document.activeElement);
+    qlBuild(host, product, data);
+    refocus(had);
+    qlStatus(product, tag);
+    if (qlRevealRow) { const n = qlRevealRow; qlRevealRow = 0; qlReveal(n); }
+  }).catch(function () {
+    if (!still()) return;
+    const had = host.contains(document.activeElement);
+    host.innerHTML = bankLoadErrorHtml();
+    host.insertBefore(qlBackRow(), host.firstChild);
+    refocus(had);
+    wireBankLoadRetry(host, function () { qlHostTag = ''; try { qlSync(); } catch (e) {} });
+  });
+}
+// The list itself. Every piece of text goes in as text, never as markup.
+function qlBuild(host, product, data) {
+  const def = productDef(product), total = data.rows.length, open = qlExpanded[product] || (qlExpanded[product] = {});
+  const mk = function (tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const frag = document.createDocumentFragment();
+  const tools = mk('div', 'ql-tools');
+  [['modes', '\u2190 Back to practice modes'], ['expand', 'Expand all'], ['collapse', 'Collapse all']].forEach(function (x) { const b = mk('button', '', x[1]); b.type = 'button'; b.setAttribute('data-ql', x[0]); tools.appendChild(b); });
+  const count = mk('span', 'ql-count');
+  count.id = 'ql-count';
+  tools.appendChild(count);
+  frag.appendChild(tools);
+  frag.appendChild(mk('p', 'ql-intro', 'All ' + total + ' ' + def.short + ' questions, grouped by exam domain. Open any question to answer it. The answer and the explanation show only after you answer.'));
+  data.groups.forEach(function (g, gi) {
+    const sec = mk('div', 'ql-group'), h = mk('h3'), btn = mk('button', 'ql-gbtn');   // a div: the page's own rule for section elements adds a tall padding
+    btn.type = 'button';
+    btn.setAttribute('data-g', String(gi));
+    btn.setAttribute('aria-controls', 'ql-g-' + gi);
+    btn.setAttribute('aria-expanded', open[g.key] ? 'true' : 'false');
+    btn.appendChild(mk('span', 'ql-gname', g.label));
+    btn.appendChild(mk('span', 'ql-gcount', g.count + ' questions'));
+    btn.appendChild(mk('span', 'ql-chev'));
+    h.appendChild(btn);
+    sec.appendChild(h);
+    const ol = mk('ol', 'ql-rows');
+    ol.id = 'ql-g-' + gi;
+    ol.hidden = !open[g.key];
+    for (let k = g.from; k < g.from + g.count; k++) {
+      const row = data.rows[k - 1], li = mk('li'), b = mk('button', 'ql-row'), num = mk('span', 'ql-num');
+      b.type = 'button';
+      b.setAttribute('data-n', String(row.n));
+      num.appendChild(mk('span', 'ql-sr', 'Question '));
+      num.appendChild(document.createTextNode(String(row.n)));
+      b.appendChild(num);
+      b.appendChild(mk('span', 'ql-text', row.t));
+      li.appendChild(b);
+      ol.appendChild(li);
+    }
+    sec.appendChild(ol);
+    frag.appendChild(sec);
+  });
+  host.textContent = '';
+  host.appendChild(frag);
+}
+// "Answered" or "Not yet" on every row, the count per domain and the total,
+// from the seen record. With no usable record the status is left out.
+function qlStatus(product, tag) {
+  const paint = function (st) {
+    const host = document.getElementById('ql-host'), data = qlData[tag];
+    if (!host || !data || !qlOpen || qlHostTag !== tag) return;
+    const usable = SEEN_ENABLED && !!st && (st.server || seenHasAny(st));
+    const per = {};
+    let done = 0;
+    host.querySelectorAll('.ql-row').forEach(function (b) {
+      const row = data.rows[Number(b.getAttribute('data-n')) - 1];
+      let s = b.querySelector('.ql-st');
+      if (!usable || !row) { if (s) s.remove(); return; }
+      const has = st.bank.has(row.i);
+      if (has) { done++; per[row.d] = (per[row.d] || 0) + 1; }
+      if (!s) { s = document.createElement('span'); b.appendChild(s); }
+      const text = has ? 'Answered' : 'Not yet', cls = 'ql-st' + (has ? ' ql-done' : '');
+      if (s.textContent !== text) s.textContent = text;
+      if (s.className !== cls) s.className = cls;
+    });
+    host.querySelectorAll('.ql-gbtn').forEach(function (b) {
+      const g = data.groups[Number(b.getAttribute('data-g'))], c = b.querySelector('.ql-gcount');
+      if (!g || !c) return;
+      const text = g.count + ' questions' + (usable ? ' \u00B7 ' + (per[g.key] || 0) + ' answered' : '');
+      if (c.textContent !== text) c.textContent = text;
+    });
+    const count = document.getElementById('ql-count');
+    if (count) {
+      const pass = usable ? (st.bankPass || 0) : 0;
+      const text = usable ? 'Answered this round: ' + done + ' of ' + data.rows.length + (pass > 0 ? ' (round ' + (pass + 1) + ')' : '') : '';
+      if (count.textContent !== text) count.textContent = text;
+    }
+  };
+  if (!SEEN_ENABLED) { paint(null); return; }
+  loadSeen(product).then(paint).catch(function () {});
+}
+function qlToggleGroup(btn, open) {
+  const data = qlData[qlHostTag], g = data && data.groups[Number(btn.getAttribute('data-g'))];
+  const ol = document.getElementById(btn.getAttribute('aria-controls'));
+  if (!g || !ol) return;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  ol.hidden = !open;
+  const product = qlHostTag.slice(qlHostTag.lastIndexOf(':') + 1);
+  (qlExpanded[product] || (qlExpanded[product] = {}))[g.key] = !!open;
+}
+// One listener for the whole list: a row, a domain heading, "Back to practice modes", "Expand all", "Collapse all".
+function qlClick(ev) {
+  const host = document.getElementById('ql-host');
+  const t = (ev && ev.target && ev.target.closest) ? ev.target.closest('button') : null;
+  if (!host || !t || !host.contains(t)) return;
+  if (t.classList.contains('ql-row')) { openListQuestion(activeProduct, Number(t.getAttribute('data-n'))); return; }
+  if (t.classList.contains('ql-gbtn')) { qlToggleGroup(t, t.getAttribute('aria-expanded') !== 'true'); return; }
+  const act = t.getAttribute('data-ql');
+  if (act === 'modes') { setQuestionListView(false); return; }
+  if (act === 'expand' || act === 'collapse') host.querySelectorAll('.ql-gbtn').forEach(function (b) { qlToggleGroup(b, act === 'expand'); });
+}
+// Opens the group of row n, brings the row into view and puts the focus on it.
+function qlReveal(n) {
+  const host = document.getElementById('ql-host');
+  const b = host ? host.querySelector('.ql-row[data-n="' + (Math.floor(Number(n)) || 0) + '"]') : null;
+  if (!b) { qlRevealRow = Math.floor(Number(n)) || 0; return; }
+  const ol = b.closest('.ql-rows'), gb = ol ? host.querySelector('.ql-gbtn[aria-controls="' + ol.id + '"]') : null;
+  if (gb && ol.hidden) qlToggleGroup(gb, true);
+  try { b.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { try { b.scrollIntoView(); } catch (e2) {} }
+  try { b.focus({ preventScroll: true }); } catch (e) {}
+}
+// One question of the list in the practice screen. The question comes from
+// the loaded bank at this moment and lives in currentTest only, like the
+// questions of any practice mode; the answer shows after the owner answers.
+async function openListQuestion(product, n) {
+  product = product === 'ccdv' ? 'ccdv' : 'ccar';
+  n = Math.floor(Number(n));
+  if (!qlAllowed(product) || !(n >= 1)) return;
+  const user = currentUser, tag = qlTag(product);
+  const same = function () { return currentUser === user && qlAllowed(product); };
+  let bank;
+  try { bank = (await activeBank(product)).bank; }
+  catch (e) { if (same()) { qlHostTag = ''; try { qlSync(); } catch (e2) {} } return; }
+  if (!same()) return;
+  const data = qlData[tag] || (qlData[tag] = qlRowsFor(product, bank));
+  const row = data.rows[n - 1];
+  const q = row ? bank.find(function (x) { return x.i === row.i; }) : null;
+  if (!q) return;
+  // The seen record, so that an answer given here counts as seen. No event is
+  // sent when it cannot be read: the answer then stays in the browser copy.
+  let seenCtx = null;
+  if (SEEN_ENABLED) {
+    try {
+      let st = await Promise.race([loadSeen(product), sleepMs(SEEN_WAIT_MS).then(function () { return null; })]);
+      if (!st) st = seenStates[seenKey(user.uid, product)] || null;
+      if (st && same()) { seenLocalPull(st); seenCtx = seenContext(st, bank); }
+    } catch (e) { seenCtx = null; }
+  }
+  if (!same()) return;
+  const order = shuffleArray(q.o.map(function (_, k) { return k; }));
+  const item = { d: q.d, q: q.q, o: order.map(function (k) { return q.o[k]; }), a: Array.isArray(q.a) ? q.a.map(function (orig) { return order.indexOf(orig); }) : order.indexOf(q.a), e: q.e, type: q.type };
+  if (seenCtx) item.i = q.i;
+  clearInterval(timerInterval);   // a list question has no timer, and no earlier timer may run on into it
+  if (currentTest && currentTest.list) { try { seenFlush(currentTest, 'list'); } catch (e) {} }
+  currentTest = {
+    type: 'list',
+    product: product,
+    config: { name: 'All questions', questions: 1, minutes: 0 },
+    questions: [item],
+    answers: [-1],
+    current: 0,
+    timeLeft: 0,
+    finished: false,
+    freePreview: false,
+    seenCtx: seenCtx,
+    list: { product: product, n: n, total: data.rows.length },
+  };
+  if (ccdvLive()) activeProduct = product;
+  qlOpen = true;
+  showSection('test');
+  renderQuestion();
+  renderDots();
+  try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { try { window.scrollTo(0, 0); } catch (e2) {} }
+  try { if (typeof gtag !== 'undefined') gtag('event', 'question_list_open', { product: product }); } catch (e) {}
+}
+function qlNext() {
+  const t = currentTest;
+  if (!t || !t.list || t.list.n >= t.list.total) return;
+  openListQuestion(t.list.product, t.list.n + 1);
+}
+// Back to the list, on the row that was open. What was answered is recorded
+// as seen and saved (never waited for); no attempt is saved.
+function qlBack() {
+  const t = currentTest;
+  if (!t || !t.list) return;
+  const L = t.list;
+  try { seenFlush(t, 'list'); } catch (e) {}
+  currentTest = null;
+  qlChrome(null);
+  if (ccdvLive()) activeProduct = L.product;
+  qlOpen = true;
+  showSection('dashboard');
+  qlReveal(L.n);
+}
+// The practice screen in list dress: "Back to list" (top and bottom) and
+// "Next in list" in place of Exit, Previous, Next, the dots and the timer.
+// With a practice mode on screen and nothing to undo, it touches nothing.
+function qlChrome(t) {
+  const on = !!(t && t.list);
+  if (!on && !qlChromeOn) return;
+  const sec = document.getElementById('test-section');
+  if (!sec) { qlChromeOn = false; return; }
+  const byId = function (id) { return document.getElementById(id); };
+  if (!on) {
+    sec.classList.remove('ql-mode');
+    ['ql-back-top', 'ql-back-btn', 'ql-next-btn'].forEach(function (id) { const b = byId(id); if (b) b.remove(); });
+    qlChromeOn = false;
+    return;
+  }
+  qlStylesOnce();
+  const mk = function (id, cls, text, fn) { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = text; b.onclick = fn; return b; };
+  const header = sec.querySelector('.test-header'), nav = sec.querySelector('.test-nav');
+  if (header && !byId('ql-back-top')) header.insertBefore(mk('ql-back-top', 'btn-secondary btn-sm', '\u2190 Back to list', qlBack), header.firstChild);
+  if (nav && !byId('ql-back-btn')) nav.insertBefore(mk('ql-back-btn', 'btn-secondary btn-sm', '\u2190 Back to list', qlBack), nav.firstChild);
+  if (nav && !byId('ql-next-btn')) nav.appendChild(mk('ql-next-btn', 'btn-primary btn-sm', 'Next in list \u2192', qlNext));
+  const next = byId('ql-next-btn');
+  if (next) next.style.visibility = t.list.n < t.list.total ? 'visible' : 'hidden';
+  sec.classList.add('ql-mode');
+  qlChromeOn = true;
+}
+// After renderQuestion() has drawn a list question: its number in the list.
+function qlAfterRender(t) {
+  const L = t.list, q = t.questions[t.current];
+  const prog = document.getElementById('test-progress'), bar = document.getElementById('test-progress-bar');
+  if (prog) prog.textContent = 'Question ' + L.n + ' of ' + L.total;
+  if (bar) bar.style.width = ((L.n / L.total) * 100) + '%';
+  const num = document.querySelector('#question-area .q-num');
+  if (num && q) num.textContent = domainLabel(q.d) + ': question ' + L.n + ' of ' + L.total;
+}
+// showSection() tells this block where the visitor is going. A list question
+// left by any other way than its own buttons is closed here (its answer is
+// recorded as seen), and the list view ends when the dashboard is left.
+function qlOnSection(id) {
+  if (id !== 'test' && currentTest && currentTest.list) {
+    try { seenFlush(currentTest, 'list'); } catch (e) {}
+    currentTest = null;
+    qlChrome(null);
+  }
+  if (id !== 'dashboard' && id !== 'test') qlOpen = false;
+}
+// Sign-out (resetOwnership()): the card, the list, its rows and an open list question go at once.
+function qlForget() {
+  Object.keys(qlData).forEach(function (k) { delete qlData[k]; });
+  qlOpen = false; qlHostTag = ''; qlRevealRow = 0; qlPaintNo++;
+  const dash = document.getElementById('dashboard-section'), host = document.getElementById('ql-host');
+  const card = document.getElementById('card-all');
+  if (dash) dash.classList.remove('ql-on');
+  if (host) host.remove();
+  if (card) card.remove();
+  if (currentTest && currentTest.list) {
+    currentTest = null;
+    qlChrome(null);
+    const area = document.getElementById('question-area'), sec = document.getElementById('test-section');
+    if (area) area.innerHTML = '';
+    if (sec && sec.style.display === 'block') showSection('dashboard');
+  }
+}
+// ═══════════════════════════════════════
 // AUTH STATE
 // ═══════════════════════════════════════
 let currentUser = null;
@@ -1821,6 +2290,7 @@ function renderDashProductTabs() {
   foot.innerHTML = (!owns('ccar') && !owns('ccdv'))
     ? '<div class="dash-bundle-line"><span><strong>Preparing for both exams?</strong> Get the CCAR-F and CCDV-F banks together for $79 and save $19.</span><button class="btn-primary btn-sm" onclick="openPaymentModal(\'bundle\')">Get both: $79</button><p class="fine">10-day money-back guarantee on every option.</p></div>'
     : (owns('ccar') && owns('ccdv') && p === 'ccdv') ? '<p class="dash-unlock-note">Your CCAR-F questions, lessons and progress stay exactly where they are, on the Architect tab.</p>' : '';
+  try { qlSync(); } catch (e) {}   // (18 Dec 2026) the "All 500 questions" card of an owner, and the list in the place of the cards while it is open (see QUESTION LIST)
 }
 
 function updateDashCards() {
@@ -3762,6 +4232,7 @@ function showSection(id) {
   // Pages without the dashboard/SPA sections (e.g. /diagnostic/, which only
   // loads app.js for its checkout/auth modal) have nothing for this to do.
   if (!document.getElementById('home-section')) return;
+  try { qlOnSection(id); } catch (e) {}   // (18 Dec 2026) see QUESTION LIST; does nothing unless the list or a list question is open
   ['home','pricing','testimonials','customer-quotes','comparison','dashboard','test','results','lessons','progress'].forEach(s => {
     const el = document.getElementById(s + '-section');
     if (el) el.style.display = 'none';
@@ -4609,6 +5080,7 @@ function startTimer() {
 
 function renderQuestion() {
   const t = currentTest;
+  try { qlChrome(t); } catch (e) {}   // (18 Dec 2026) see QUESTION LIST; touches nothing for a practice mode with nothing to undo
   const q = t.questions[t.current];
   const total = t.config.questions;
   const revealed = isSelectionComplete(q, t.answers[t.current]);
@@ -4620,7 +5092,7 @@ function renderQuestion() {
     <div class="q-num">${domainLabel(q.d)} — Question ${t.current+1}</div>
     <div class="q-text">${q.q}</div>`;
 
-  if (t.freePreview && revealed) {
+  if ((t.freePreview || t.list) && revealed) {   // t.list: one question opened from the list of all questions (see QUESTION LIST)
     // Show correct/incorrect state — options locked
     q.o.forEach((opt, i) => {
       let cls = '';
@@ -4685,6 +5157,7 @@ function renderQuestion() {
     nextBtn.style.visibility = 'visible';
     nextBtn.textContent = t.current === total - 1 ? 'Finish Test' : 'Next →';
   }
+  if (t.list) { try { qlAfterRender(t); } catch (e) {} }
 }
 
 function selectAnswer(i) {
@@ -4751,6 +5224,7 @@ function jumpToQuestion(i) {
 }
 
 function finishTest() {
+  if (currentTest && currentTest.list) return;   // (18 Dec 2026) a question opened from the list is never scored or saved as an attempt (see QUESTION LIST)
   clearInterval(timerInterval);
   currentTest.finished = true;
 
@@ -4836,6 +5310,7 @@ function reviewTest() {
 }
 
 function exitTest() {
+  if (currentTest && currentTest.list) { qlBack(); return; }   // (18 Dec 2026) see QUESTION LIST
   clearInterval(timerInterval);
   if (currentTest && !currentTest.finished) {
     if (!confirm('Exit test? Your progress will be lost.')) return;
