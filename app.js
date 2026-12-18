@@ -342,7 +342,7 @@ function dashOwnerLineHtml(product) {
   try {
     if (!currentUser || !owns(product) || !SEEN_ENABLED) return '';
     const def = productDef(product), n = def.items || 500;
-    return '<p id="dash-owner-line" style="max-width:720px;margin:0 auto 22px;text-align:center;font-size:.92rem;line-height:1.55;color:var(--text2)">Your ' + n + ' ' + def.short + ' questions come to you through the practice modes below, with questions you haven\'t seen shown first. Your Progress page shows how many of the ' + n + ' you\'ve seen.</p>';
+    return '<p id="dash-owner-line" style="max-width:720px;margin:0 auto 22px;text-align:center;font-size:.92rem;line-height:1.55;color:var(--text2)">Your ' + n + ' ' + def.short + ' questions come to you shuffled through the practice modes below, with questions you haven\'t seen shown first. You can also browse all ' + n + ' by domain under All ' + n + ' questions; each answer shows only after you answer. Your Progress page shows how many of the ' + n + ' you\'ve seen.</p>';
   } catch (e) { return ''; }
 }
 function badgeState() {
