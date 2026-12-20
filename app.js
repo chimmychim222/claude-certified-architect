@@ -1111,9 +1111,9 @@ function seenDraw(type, pool, count, product, drill, st) {
       }
       out = shuffleArray(out);
     } else if (drill) {
-      out = shuffleArray(seenPick(pool, count, seenDomSet(st, drill.key, pool)));
+      out = shuffleArray(mrCapTake(seenPick(pool, pool.length, seenDomSet(st, drill.key, pool)), count, mrPracticeCap(type, product, count)));   // MR MOCK: at most 15% multiple-response in CCAR-F practice
     } else {
-      out = shuffleArray(seenPick(pool, count, seenBankSet(st, pool)));
+      out = shuffleArray(mrCapTake(seenPick(pool, pool.length, seenBankSet(st, pool)), count, mrPracticeCap(type, product, count)));   // MR MOCK: at most 15% multiple-response in CCAR-F practice
     }
     // The checks: right count, no item twice, every item from the right pool, exam quota exact.
     const want = Math.min(count, pool.length);
@@ -4977,8 +4977,24 @@ const FREE_POOL_CCDV = [
 // domain then starts again, for the drill of that domain too.
 // If a pool ever held fewer single-answer questions than the test needs, the
 // whole pool is used: a test must never fail to start or come up short.
+//
+// The practice limit (owner, 20 Dec 2026, after the audit): in an owner's
+// CCAR-F practice sessions (Quick Sprint, Focused Session, Deep Practice and
+// every domain drill) at most 15% of the questions are multiple-response,
+// rounded down: 1 of 10, 3 of 20, 4 of 30. Why: the full exam now uses up
+// single-answer questions only, so for an owner who takes many full exams the
+// 55 multiple-response questions became most of what was still unanswered,
+// and unseen first then filled the practice sessions with them. How: the draw
+// keeps its order (unanswered questions first, each group shuffled) and
+// passes over a multiple-response question once the limit is reached
+// (mrCapTake); the place goes to the next question in that order, which is a
+// single-answer one. If that ever left a session short, the questions passed
+// over fill it: a session never comes up short. Not limited: the full exam
+// (it draws none), the list of all questions (one question, picked by the
+// owner) and everything CCDV-F.
 // MR_MOCK_ENABLED = false turns the block off.
 const MR_MOCK_ENABLED = true;
+const MR_PRACTICE_MAX_PCT = 15;     // the most multiple-response questions in one CCAR-F practice session, in percent, rounded down
 const MR_PRACTICE_LINE = 'Practice item: the current exam guide describes scenario-based multiple-choice items.';
 function mrSingleOnly(type, product, freeSurface) {
   return MR_MOCK_ENABLED && product === 'ccar' && (type === 'full' || freeSurface === true);
@@ -4986,6 +5002,27 @@ function mrSingleOnly(type, product, freeSurface) {
 function mrSinglePool(pool, count) {
   const singles = pool.filter(function (q) { return !isMR(q); });
   return singles.length >= count ? singles : pool;
+}
+// The most multiple-response questions a session of `count` may hold, or -1
+// for no limit (CCDV-F, the full exam, the block switched off).
+function mrPracticeCap(type, product, count) {
+  if (!MR_MOCK_ENABLED || product !== 'ccar' || type === 'full') return -1;
+  return Math.floor(count * MR_PRACTICE_MAX_PCT / 100);
+}
+// The first `count` questions of `ordered`, passing over a multiple-response
+// question once `cap` of them are in. With no limit (cap below 0) this is
+// ordered.slice(0, count), the draw as it was.
+function mrCapTake(ordered, count, cap) {
+  if (!(cap >= 0)) return ordered.slice(0, count);
+  const out = [], over = [];
+  let mr = 0;
+  for (const q of ordered) {
+    if (out.length >= count) break;
+    if (isMR(q)) { if (mr >= cap) { over.push(q); continue; } mr++; }
+    out.push(q);
+  }
+  if (out.length < count) out.push.apply(out, over.slice(0, count - out.length));   // never short
+  return out;
 }
 // The line under "Select N." on a CCAR-F multiple-response item in practice.
 // Empty for CCDV-F and for a test drawn single-answer only.
@@ -5082,7 +5119,7 @@ async function startTest(type, product) {
   if (!drawn) drawn = (type === 'full')  ? stratifiedDraw(pool, questionCount, productDef(product).domains)
               : (isFreePreview || isFreeQuickSprint)
                                    ? freePreviewDraw(pool, questionCount)
-                                   : shuffleArray(pool).slice(0, questionCount);
+                                   : mrCapTake(shuffleArray(pool), questionCount, mrPracticeCap(type, product, questionCount));   // MR MOCK: the plain draw, with the same practice limit
   const selected = drawn.map(q => {
     const indices = q.o.map((_, i) => i);
     const shuffledIdx = shuffleArray(indices);
