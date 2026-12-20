@@ -1111,9 +1111,9 @@ function seenDraw(type, pool, count, product, drill, st) {
       }
       out = shuffleArray(out);
     } else if (drill) {
-      out = shuffleArray(mrCapTake(seenPick(pool, pool.length, seenDomSet(st, drill.key, pool)), count, mrPracticeCap(type, product, count)));   // MR MOCK: at most 15% multiple-response in CCAR-F practice
+      out = shuffleArray(seenPick(pool, count, seenDomSet(st, drill.key, pool)));
     } else {
-      out = shuffleArray(mrCapTake(seenPick(pool, pool.length, seenBankSet(st, pool)), count, mrPracticeCap(type, product, count)));   // MR MOCK: at most 15% multiple-response in CCAR-F practice
+      out = shuffleArray(seenPick(pool, count, seenBankSet(st, pool)));
     }
     // The checks: right count, no item twice, every item from the right pool, exam quota exact.
     const want = Math.min(count, pool.length);
@@ -4807,28 +4807,19 @@ function stratifiedDraw(pool, count, domains) {
 // -- FREE-PREVIEW DRAW ------------------------------------------------------
 // The draw for the two surfaces a logged-out visitor can run: the Focused
 // Session preview (five questions) and the unenrolled Quick Sprint (ten). Both
-// draw from FREE_POOL (below), a fixed sample of the bank, never from all 500.
-// It draws ONE multiple-response item and count-1 single-select items, then
-// shuffles them so the MR item's slot is uniform. Every paid mode, and an
-// enrolled Quick Sprint, keeps the plain uniform draw over the whole bank in
-// startTest.
+// draw from a free pool (below), a fixed sample of the bank, never from the
+// paid bank.
+// Where the free pool holds multiple-response items (the CCDV-F free sample),
+// it draws ONE multiple-response item and count-1 single-select items, then
+// shuffles them so the MR item's slot is uniform. Where the pool holds none
+// (the CCAR-F free pool, single-select only since 20 Dec 2026), it is the plain
+// uniform draw. Every paid mode, and an enrolled Quick Sprint, keeps the plain
+// uniform draw over the whole bank in startTest.
 //
-// One MR item is excluded from this draw only: the one reproduced verbatim on
-// the homepage sample cards (index.html, sample-q-section). A visitor who has
-// just answered it there would otherwise meet it again as their "free"
-// question. It is matched by stem text, never by index, because indices shift
-// when an item is retired; if that stem is ever edited in QUESTIONS, edit it
-// here in the same commit. scripts/build-pools.js reads this set and aborts if
-// the stem no longer matches exactly one item, so the drift cannot ship silently.
-//
-// Falls back to the uniform draw if either subset is unexpectedly short -- a
-// free preview must never fail to start.
-const FREE_PREVIEW_MR_EXCLUDE = new Set([
-  "A review prompt sets out in prose the four fields every finding must carry, and the model still returns findings that drop a field and change shape between runs. Which two changes address that most directly?",
-]);
-
+// The uniform draw is also what runs if either subset is unexpectedly short:
+// a free preview must never fail to start.
 function freePreviewDraw(pool, count) {
-  const mrPool = pool.filter(q => isMR(q) && !FREE_PREVIEW_MR_EXCLUDE.has(q.q));
+  const mrPool = pool.filter(q => isMR(q));
   const scPool = pool.filter(q => !isMR(q));
   if (count < 2 || mrPool.length < 1 || scPool.length < count - 1) {
     return shuffleArray(pool).slice(0, count);
@@ -4950,87 +4941,6 @@ const FREE_POOL_CCDV = [
 ];
 // cca:free-pool-ccdv:end
 
-// ═══════════════════════════════════════
-// MR MOCK (20 Dec 2026)
-// ═══════════════════════════════════════
-// The CCAR-F exam guide version 1.2 (effective December 2026) gives the item
-// format as "Scenario-based multiple-choice items" and no longer names
-// multiple-response items. Owner's decision, 20 Dec 2026:
-//  - the CCAR-F full exam mode and the two CCAR-F free surfaces (the Focused
-//    preview and the Quick Sprint of a visitor who does not own the product)
-//    draw single-answer questions only;
-//  - the practice modes of an owner (Quick Sprint, Focused Session, Deep
-//    Practice), the domain drills and the list of all questions keep the whole
-//    bank, multiple-response items included, and show one line under the
-//    "Select N." note of such an item (MR_PRACTICE_LINE).
-// CCDV-F is not touched: its guide still says that each item states how many
-// responses to select, so every CCDV-F draw and screen is as before.
-//
-// How: on the three surfaces above startTest() narrows its pool with
-// mrSinglePool() before any draw runs, so stratifiedDraw(), seenDraw(),
-// domainQuota() and the option shuffle work on single-answer questions with no
-// change of their own. The domain seats of the full exam (16/12/12/11/9) stay
-// as they are. A free surface then takes a plain shuffled draw, because
-// freePreviewDraw() exists to put one multiple-response item into the draw.
-// Unseen first: the full exam's pass through a domain is complete when every
-// single-answer question of that domain has been answered; the record of that
-// domain then starts again, for the drill of that domain too.
-// If a pool ever held fewer single-answer questions than the test needs, the
-// whole pool is used: a test must never fail to start or come up short.
-//
-// The practice limit (owner, 20 Dec 2026, after the audit): in an owner's
-// CCAR-F practice sessions (Quick Sprint, Focused Session, Deep Practice and
-// every domain drill) at most 15% of the questions are multiple-response,
-// rounded down: 1 of 10, 3 of 20, 4 of 30. Why: the full exam now uses up
-// single-answer questions only, so for an owner who takes many full exams the
-// 55 multiple-response questions became most of what was still unanswered,
-// and unseen first then filled the practice sessions with them. How: the draw
-// keeps its order (unanswered questions first, each group shuffled) and
-// passes over a multiple-response question once the limit is reached
-// (mrCapTake); the place goes to the next question in that order, which is a
-// single-answer one. If that ever left a session short, the questions passed
-// over fill it: a session never comes up short. Not limited: the full exam
-// (it draws none), the list of all questions (one question, picked by the
-// owner) and everything CCDV-F.
-// MR_MOCK_ENABLED = false turns the block off.
-const MR_MOCK_ENABLED = true;
-const MR_PRACTICE_MAX_PCT = 15;     // the most multiple-response questions in one CCAR-F practice session, in percent, rounded down
-const MR_PRACTICE_LINE = 'Practice item: the current exam guide describes scenario-based multiple-choice items.';
-function mrSingleOnly(type, product, freeSurface) {
-  return MR_MOCK_ENABLED && product === 'ccar' && (type === 'full' || freeSurface === true);
-}
-function mrSinglePool(pool, count) {
-  const singles = pool.filter(function (q) { return !isMR(q); });
-  return singles.length >= count ? singles : pool;
-}
-// The most multiple-response questions a session of `count` may hold, or -1
-// for no limit (CCDV-F, the full exam, the block switched off).
-function mrPracticeCap(type, product, count) {
-  if (!MR_MOCK_ENABLED || product !== 'ccar' || type === 'full') return -1;
-  return Math.floor(count * MR_PRACTICE_MAX_PCT / 100);
-}
-// The first `count` questions of `ordered`, passing over a multiple-response
-// question once `cap` of them are in. With no limit (cap below 0) this is
-// ordered.slice(0, count), the draw as it was.
-function mrCapTake(ordered, count, cap) {
-  if (!(cap >= 0)) return ordered.slice(0, count);
-  const out = [], over = [];
-  let mr = 0;
-  for (const q of ordered) {
-    if (out.length >= count) break;
-    if (isMR(q)) { if (mr >= cap) { over.push(q); continue; } mr++; }
-    out.push(q);
-  }
-  if (out.length < count) out.push.apply(out, over.slice(0, count - out.length));   // never short
-  return out;
-}
-// The line under "Select N." on a CCAR-F multiple-response item in practice.
-// Empty for CCDV-F and for a test drawn single-answer only.
-function mrPracticeLineHtml(t) {
-  if (!MR_MOCK_ENABLED || !t || t.product !== 'ccar' || t.singleOnly) return '';
-  return '<p class="mr-practice-note" style="margin:-6px 0 12px;font-size:.8rem;color:var(--text3)">' + MR_PRACTICE_LINE + '</p>';
-}
-
 async function startTest(type, product) {
   // B3: the product is the drill's (from its slug) or the one asked for; before
   // the launch everything is CCAR-F. A free type on the Developer tab draws
@@ -5083,23 +4993,20 @@ async function startTest(type, product) {
   if (isFreePreview || isFreeQuickSprint) BANK = freePool;
   else { try { BANK = (await activeBank(product)).bank; } catch (e) { showBankLoadError(type, product); return; } }
   const drill = drillEntry;
-  let pool    = drill ? BANK.filter(q => q.d === drill.key)
+  const pool  = drill ? BANK.filter(q => q.d === drill.key)
               : (isFreePreview || isFreeQuickSprint) ? freePool
               : BANK;
-  // MR MOCK (20 Dec 2026): the CCAR-F full exam and the two CCAR-F free
-  // surfaces draw single-answer questions only (see the block above).
-  const singleOnly = mrSingleOnly(type, product, isFreePreview || isFreeQuickSprint);
-  if (singleOnly) pool = mrSinglePool(pool, questionCount);
 
   // The full exam is stratified so each domain carries its published share on
   // every attempt. Every other mode stays a uniform draw over its own pool,
-  // with one exception: the two LOGGED-OUT surfaces guarantee a multiple-response
-  // item. The hero says "Both -- question formats, MC and MR", and a uniform
-  // draw from a bank that is ~11% MR left roughly 57% of five-question previews
-  // and 32% of ten-question sprints with no MR item at all. freePreviewDraw()
-  // takes exactly one MR item and the rest single-select, then shuffles. The
-  // Focused preview (five) and the unenrolled Quick Sprint (ten) both use it;
-  // an ENROLLED Quick Sprint and every paid mode keep the plain uniform draw.
+  // with one exception: on the two LOGGED-OUT surfaces, a free pool that holds
+  // multiple-response items (the CCDV-F free sample) gives exactly one of them
+  // to every draw, because a uniform draw would leave many previews with none.
+  // freePreviewDraw() takes one MR item and the rest single-select, then
+  // shuffles; on a pool with no MR item (the CCAR-F free pool) it is the plain
+  // uniform draw. The Focused preview (five) and the unenrolled Quick Sprint
+  // (ten) both use it; an ENROLLED Quick Sprint and every paid mode keep the
+  // plain uniform draw.
   //
   // Unseen first (Dec 2026): for a mode that draws from the paid bank, the
   // draw first prefers the items this buyer has not answered (seenDraw: the
@@ -5115,11 +5022,10 @@ async function startTest(type, product) {
       if (got.use) drawn = seenDraw(type, pool, questionCount, product, drill, got.st);
     } catch (e) { drawn = null; seenFallback('error', product, type, 'random'); }
   }
-  if (!drawn && singleOnly && !usesBank) drawn = shuffleArray(pool).slice(0, questionCount);   // MR MOCK: a CCAR-F free surface, single-answer only
   if (!drawn) drawn = (type === 'full')  ? stratifiedDraw(pool, questionCount, productDef(product).domains)
               : (isFreePreview || isFreeQuickSprint)
                                    ? freePreviewDraw(pool, questionCount)
-                                   : mrCapTake(shuffleArray(pool), questionCount, mrPracticeCap(type, product, questionCount));   // MR MOCK: the plain draw, with the same practice limit
+                                   : shuffleArray(pool).slice(0, questionCount);
   const selected = drawn.map(q => {
     const indices = q.o.map((_, i) => i);
     const shuffledIdx = shuffleArray(indices);
@@ -5140,7 +5046,6 @@ async function startTest(type, product) {
     finished: false,
     freePreview: isFreePreview,
     seenCtx: seenCtx,   // null on the free surfaces and whenever unseen-first is not in play
-    singleOnly: singleOnly,   // MR MOCK: true for the CCAR-F full exam and the CCAR-F free surfaces
   };
 
   showSection('test');
@@ -5227,7 +5132,6 @@ function renderQuestion() {
         ? `Select ${countWord}. (${selectedCount} of ${mrCount} — deselect one to change)`
         : `Select ${countWord}. (${selectedCount} of ${mrCount} selected)`;
       html += `<p class="mr-select-note" style="margin:0 0 12px;font-size:.85rem;font-weight:600;font-style:italic;color:var(--text3)">${noteText}</p>`;
-      html += mrPracticeLineHtml(t);   // MR MOCK (20 Dec 2026): one line on a CCAR-F item in practice, nothing anywhere else
     }
     q.o.forEach((opt, i) => {
       const sel = Array.isArray(t.answers[t.current]) && t.answers[t.current].includes(i) ? ' selected' : '';

@@ -27,7 +27,6 @@
  *     single-select only) or a domain does not hold exactly eleven items
  *   - an item named in HOMEPAGE_FREE_SAMPLE is not in the free pool, or is no
  *     longer on the homepage
- *   - FREE_PREVIEW_MR_EXCLUDE's own stem no longer matches exactly one item
  *   - a marker block is missing from either target file
  *
  * Run after ANY edit to a listed item's stem, or to the lists. Idempotent.
@@ -53,8 +52,7 @@ function die(msg) {
 // one JSON file per domain in bank order, read through that repository's
 // lib.js. The served objects carry d, q, o, a, e and type; the export index i
 // is dropped so FREE_POOL stays byte-for-byte what the old stem resolution
-// produced. app.js is still read for FREE_PREVIEW_MR_EXCLUDE and written for
-// FREE_POOL and BANK_DOMAIN_COUNTS.
+// produced. app.js is written for FREE_POOL and BANK_DOMAIN_COUNTS.
 const BANK_SIZE = 500;   // the bank is 500 by decision (28 Oct 2026 expansion) (primer §0); a different count is a bank edit that must be deliberate
 const BANK_DIR  = process.env.BANK_DIR || path.join(ROOT, '..', 'cca-question-banks');
 if (!fs.existsSync(path.join(BANK_DIR, 'lib.js'))) die('bank repository not found at ' + BANK_DIR + ' (clone cca-question-banks beside this repo, or set BANK_DIR)');
@@ -361,20 +359,14 @@ HOMEPAGE_FREE_SAMPLE.forEach(stem => {
   if (!quotedIn(q).includes('index.html')) die('HOMEPAGE_FREE_SAMPLE: the item is no longer on the homepage; take it off this list:\n  ' + stem.slice(0, 100));
 });
 
-// The draw's own exclusion, read from app.js so the two cannot drift apart.
-const exclStart = appSrc.indexOf('const FREE_PREVIEW_MR_EXCLUDE = new Set([');
-if (exclStart === -1) die('Could not find FREE_PREVIEW_MR_EXCLUDE in app.js');
-const exclEnd = appSrc.indexOf(']);', exclStart);
-const exclStems = appSrc.slice(exclStart, exclEnd).match(/"((?:[^"\\]|\\.)*)"/g).map(s => JSON.parse(s));
-exclStems.forEach(stem => {
-  const hits = ALL_Q.filter(q => q.q === stem);
-  if (hits.length !== 1) die('FREE_PREVIEW_MR_EXCLUDE: stem matched ' + hits.length + ' items (expected exactly 1):\n  ' + stem.slice(0, 100));
-});
-const survivingMR = freeItems.filter(q => isMR(q) && !exclStems.includes(q.q)).length;
+// (Until 20 Dec 2026 app.js excluded one multiple-response stem from the free
+// draw, FREE_PREVIEW_MR_EXCLUDE, and this script checked it. The exclusion went
+// with the conversion of the CCAR-F multiple-response items to single-answer.)
+const survivingMR = freeItems.filter(isMR).length;
 const survivingSC = freeItems.filter(q => !isMR(q)).length;
-if (FREE_MR_PER_DOMAIN > 0 && survivingMR < 1) die('FREE_STEMS: no multiple-response item survives FREE_PREVIEW_MR_EXCLUDE; freePreviewDraw() would fall back to a uniform draw.');
+if (FREE_MR_PER_DOMAIN > 0 && survivingMR < 1) die('FREE_STEMS: no multiple-response item in the free pool; freePreviewDraw() would run the uniform draw.');
 if (survivingSC < FREE_DRAW_MAX - 1) die('FREE_STEMS: only ' + survivingSC + ' single-select items; a ' + FREE_DRAW_MAX + '-question draw needs ' + (FREE_DRAW_MAX - 1) + '.');
-console.log('Free pool: ' + freeItems.length + ' items (' + survivingSC + ' single-select, ' + survivingMR + ' MR surviving the exclusion).');
+console.log('Free pool: ' + freeItems.length + ' items (' + survivingSC + ' single-select, ' + survivingMR + ' multiple-response).');
 
 // ── 6. Stamp the diagnostic POOL ──────────────────────────────────────────────
 if (!fs.existsSync(DIAG)) die('diagnostic/index.html not found.');
