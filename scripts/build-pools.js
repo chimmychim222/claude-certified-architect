@@ -184,8 +184,11 @@ const SUBSET_PER_DOMAIN = 8;
 // is single-select only. The one multiple-response item of each domain was
 // replaced by a single-select item of the same domain and the same mechanism,
 // taken from the bank and eligible by the rules above (bank numbers on that
-// day, old -> new: 161 -> 468, 172 -> 420, 209 -> 448, 243 -> 492, 287 -> 479). The five
+// day, old -> new: 161 -> 468, 172 -> 422, 209 -> 448, 243 -> 492, 287 -> 479). The five
 // multiple-response items stay in the bank; nothing was written fresh.
+// (172 was first replaced by 420. After the audit of the same day 420 was
+// exchanged for 422: one wrong option of 420 names a setup that also works.
+// 420 stays in the bank as it is.)
 const FREE_STEMS = {
   "Agentic Architecture & Orchestration": [
     // single-select
@@ -215,7 +218,7 @@ const FREE_STEMS = {
     "A team asks Claude Code to normalise the postal addresses in a supplier catalogue, and each round comes back in a different shape. They rewrite the instruction at greater length and the output stays inconsistent. What should they supply instead?",
     "A monorepo's standards have grown large enough that loading all of them at the start of every session measurably reduces the room left for the work itself. Which property of a .claude/rules/ file with a paths field addresses that?",
     // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
-    "A platform team has two conventions to give Claude Code. One applies to every Python test file, and those files sit inside dozens of service folders. The other applies to everything inside the single assets/ folder, whatever the file type. Where should each convention live?",
+    "A team wrote a Terraform convention as .claude/rules/terraform.md and put the line 'paths: terraform/**' at the top of the file. The rule loads in every session, including ones that never touch Terraform. Why, and what fixes it?",
   ],
   "Prompt Engineering & Structured Output": [
     // single-select
