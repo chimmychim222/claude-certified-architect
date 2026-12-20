@@ -21,10 +21,12 @@
  *   - a free stem is also a diagnostic stem (the two pools must be disjoint)
  *   - either pool holds an item whose key is strictly its longest option
  *   - either pool holds an item quoted in scripts/stripe-webhook.js's
- *     SAMPLE_QUESTIONS or on the homepage (index.html)
- *   - the free pool would leave freePreviewDraw() fewer than one MR item after
- *     FREE_PREVIEW_MR_EXCLUDE, or fewer than nine single-select items (a
- *     logged-out Quick Sprint draws ten), so the draw would silently fall back
+ *     SAMPLE_QUESTIONS or on the homepage (index.html), except the free pool
+ *     item named in HOMEPAGE_FREE_SAMPLE (one, since 20 Dec 2026)
+ *   - the free pool holds a multiple-response item (since 20 Dec 2026 it is
+ *     single-select only) or a domain does not hold exactly eleven items
+ *   - an item named in HOMEPAGE_FREE_SAMPLE is not in the free pool, or is no
+ *     longer on the homepage
  *   - FREE_PREVIEW_MR_EXCLUDE's own stem no longer matches exactly one item
  *   - a marker block is missing from either target file
  *
@@ -171,13 +173,19 @@ const SUBSET_STEMS = {
 };
 const SUBSET_PER_DOMAIN = 8;
 
-// ── 3b. The free pool: ten single-select and one multiple-response per domain ─
+// ── 3b. The free pool: eleven single-select items per domain ─────────────────
 // Chosen 2026-09-03 and approved by the owner: eligible items only (no
 // key-longest option, not in the diagnostic subset, not [277], not quoted on any
 // page or post or in the nurture emails, not on the defect queue, not in a
 // duplicate cluster, not Domain 3 off-blueprint), spread across each domain's
-// index range. One MR item per domain so freePreviewDraw() always has one to
-// guarantee. See the FREE POOL comment in app.js for what this is for.
+// index range. See the FREE POOL comment in app.js for what this is for.
+// 20 Dec 2026 (owner, branch mr-mock): the CCAR-F exam guide version 1.2 gives
+// the item format as "Scenario-based multiple-choice items", so the free sample
+// is single-select only. The one multiple-response item of each domain was
+// replaced by a single-select item of the same domain and the same mechanism,
+// taken from the bank and eligible by the rules above (bank numbers on that
+// day, old -> new: 161 -> 468, 172 -> 420, 209 -> 448, 243 -> 492, 287 -> 479). The five
+// multiple-response items stay in the bank; nothing was written fresh.
 const FREE_STEMS = {
   "Agentic Architecture & Orchestration": [
     // single-select
@@ -191,8 +199,8 @@ const FREE_STEMS = {
     "A customer explicitly says 'I want to speak to a human agent.' Your support agent has already identified the issue and knows it can resolve it in one step. What should the agent do?",
     "An orchestrator spawns a subagent but never receives a response. The subagent is likely stuck in a retry loop on a failing tool. What timeout and fallback pattern handles this?",
     "Your orchestrator needs to decide at runtime whether to use a fast cheap model or a powerful expensive model for each subtask. What routing strategy is most effective?",
-    // multiple-response
-    "A customer's message raises both a billing dispute and a shipping-address change in the same turn. Which three practices does correct multi-concern decomposition call for?",
+    // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
+    "A customer writes one email that asks for a refund on a damaged item, a change to the delivery address of a second order, and an explanation of a loyalty points deduction. The agent answers the refund and forgets the rest. Each customer email gets exactly one reply. How should the agent handle an email like this?",
   ],
   "Claude Code Configuration": [
     // single-select
@@ -206,8 +214,8 @@ const FREE_STEMS = {
     "A developer adds a /changelog entry point and it works for them every time. Another contributor on the same project does not see it at all. What best explains that?",
     "A team asks Claude Code to normalise the postal addresses in a supplier catalogue, and each round comes back in a different shape. They rewrite the instruction at greater length and the output stays inconsistent. What should they supply instead?",
     "A monorepo's standards have grown large enough that loading all of them at the start of every session measurably reduces the room left for the work itself. Which property of a .claude/rules/ file with a paths field addresses that?",
-    // multiple-response
-    "An infrastructure-as-code repository has Terraform files spread across dozens of service directories. Which two reasons make a .claude/rules/ file with paths: [\"**/*.tf\"] a better fit than a directory-level CLAUDE.md for enforcing Terraform conventions?",
+    // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
+    "A platform team has two conventions to give Claude Code. One applies to every Python test file, and those files sit inside dozens of service folders. The other applies to everything inside the single assets/ folder, whatever the file type. Where should each convention live?",
   ],
   "Prompt Engineering & Structured Output": [
     // single-select
@@ -221,8 +229,8 @@ const FREE_STEMS = {
     "A support pipeline extracts a structured case record from each incoming ticket, and the returns policy is applied automatically from the purchase date the record carries. Many tickets never state a purchase date. Every field in the schema is required, and the model supplies a plausible date when the ticket is silent, placing some cases inside the returns window and others outside it. What is the correct fix?",
     "You need Claude to extract up to five key claims from a document. Sometimes there are fewer than five claims. What output schema handles this correctly?",
     "You are extracting dates from documents in many different formats (14/05/2026, May 14 2026, 2026-05-14). Your output schema requires ISO 8601 format (YYYY-MM-DD). What prompt instruction ensures consistent normalization?",
-    // multiple-response
-    "Your validation-retry loop appends the specific validation error to the prompt and asks Claude to correct a failed extraction. Which two statements correctly describe when this approach will succeed and when it will not?",
+    // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
+    "A contract extraction fails validation in two ways: sometimes the dates come back in the wrong format, and sometimes the governing law is absent because the clause is on a page that was never scanned. Retries cost money, and the budget allows retries for only one kind of failure. Which kind should be retried?",
   ],
   "Tool Design & MCP Integration": [
     // single-select
@@ -236,8 +244,8 @@ const FREE_STEMS = {
     "You want to expose your team's Jira project data to Claude Code through MCP. Your team already uses a standard Jira workflow. Should you build a custom MCP server or use an existing community server?",
     "An MCP tool call to a downstream service fails. The tool currently returns the generic message 'Operation failed' with no further detail. What change to the error response most improves the agent's ability to recover?",
     "You are designing a tool schema for a function that accepts a start date and end date for a report. What input validation should the schema enforce?",
-    // multiple-response
-    "Your legal-tech agent has a process_document tool whose entire description reads 'Analyzes data.' The agent almost never selects it correctly. Which two additions would most directly fix this?",
+    // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
+    "A team connects an MCP server whose search tool understands the company's code index and returns ranked, cross-repository results. The description they gave it reads 'search'. Claude Code keeps using its built-in Grep instead, and the results miss other repositories. What should the team do?",
   ],
   "Context Management & Reliability": [
     // single-select
@@ -251,12 +259,12 @@ const FREE_STEMS = {
     "Your production system processes 1000 requests per hour during peak times. What should you plan for regarding Claude API reliability?",
     "Your customer support agent handles multi-issue sessions. After 20+ turns, it starts confusing Order #1234's refund amount with Order #5678's details. What context management strategy addresses this?",
     "An agent exploring an unfamiliar codebase runs a content search that returns every matching line across 60 files, and the full match bodies accumulate in context across a long session. Its next step is to open the most promising files and follow their imports. Which way of trimming the search result keeps it useful?",
-    // multiple-response
-    "A document-analysis subagent is partway through analyzing a batch of 20 source documents when it hits a permission error on the remaining 6, an error it has no way to resolve on its own. Which three of the following are anti-patterns for how the subagent should report this to the coordinator?",
+    // single-select, added 20 Dec 2026 in place of the domain's multiple-response item
+    "A nightly pricing run has a coordinator and a scraping subagent that visits ten competitor sites. On three sites the scraper is blocked by a login wall. The next morning's report must let the pricing team decide what to do about the three sites. What should the subagent return for them?",
   ],
 };
-const FREE_SC_PER_DOMAIN = 10;
-const FREE_MR_PER_DOMAIN = 1;
+const FREE_SC_PER_DOMAIN = 11;
+const FREE_MR_PER_DOMAIN = 0;   // single-select only since 20 Dec 2026
 const FREE_DRAW_MAX      = 10;   // logged-out Quick Sprint; the Focused preview is 5
 
 // ── 4. Resolution and the shared checks ───────────────────────────────────────
@@ -296,9 +304,18 @@ function quotedIn(q) {
   return QUOTE_CORPUS.filter(c => c.text.includes(s)).map(c => c.label);
 }
 
+// Since 20 Dec 2026 ONE free pool item is shown on the homepage as a sample card,
+// on the owner's order ("one single-answer Prompt Engineering question from the
+// free sample"). It is the only free pool item that may be quoted there. A
+// visitor who answered it on the homepage can meet it again in a free session.
+const HOMEPAGE_FREE_SAMPLE = [
+  "A support pipeline extracts a structured case record from each incoming ticket, and the returns policy is applied automatically from the purchase date the record carries. Many tickets never state a purchase date. Every field in the schema is required, and the model supplies a plausible date when the ticket is silent, placing some cases inside the returns window and others outside it. What is the correct fix?",
+];
+
 function checkItem(q, listName) {
   if (keyLongest(q)) die(listName + ': key is the longest option (length tell):\n  ' + q.q.slice(0, 100));
-  const where = quotedIn(q);
+  let where = quotedIn(q);
+  if (listName === 'FREE_STEMS' && HOMEPAGE_FREE_SAMPLE.includes(q.q)) where = where.filter(w => w !== 'index.html');
   if (where.length) die(listName + ': item is quoted in ' + where.join(' and ') + ':\n  ' + q.q.slice(0, 100));
 }
 
@@ -334,6 +351,12 @@ DOMAINS.forEach(d => {
   freeItems.push(...items);
 });
 if (new Set(freeItems.map(q => q.q)).size !== freeItems.length) die('FREE_STEMS: a stem is listed twice.');
+HOMEPAGE_FREE_SAMPLE.forEach(stem => {
+  const q = freeItems.find(x => x.q === stem);
+  if (!q) die('HOMEPAGE_FREE_SAMPLE: stem is not in the free pool:\n  ' + stem.slice(0, 100));
+  if (isMR(q)) die('HOMEPAGE_FREE_SAMPLE: the homepage card is single-select:\n  ' + stem.slice(0, 100));
+  if (!quotedIn(q).includes('index.html')) die('HOMEPAGE_FREE_SAMPLE: the item is no longer on the homepage; take it off this list:\n  ' + stem.slice(0, 100));
+});
 
 // The draw's own exclusion, read from app.js so the two cannot drift apart.
 const exclStart = appSrc.indexOf('const FREE_PREVIEW_MR_EXCLUDE = new Set([');
@@ -346,7 +369,7 @@ exclStems.forEach(stem => {
 });
 const survivingMR = freeItems.filter(q => isMR(q) && !exclStems.includes(q.q)).length;
 const survivingSC = freeItems.filter(q => !isMR(q)).length;
-if (survivingMR < 1) die('FREE_STEMS: no multiple-response item survives FREE_PREVIEW_MR_EXCLUDE; freePreviewDraw() would fall back to a uniform draw.');
+if (FREE_MR_PER_DOMAIN > 0 && survivingMR < 1) die('FREE_STEMS: no multiple-response item survives FREE_PREVIEW_MR_EXCLUDE; freePreviewDraw() would fall back to a uniform draw.');
 if (survivingSC < FREE_DRAW_MAX - 1) die('FREE_STEMS: only ' + survivingSC + ' single-select items; a ' + FREE_DRAW_MAX + '-question draw needs ' + (FREE_DRAW_MAX - 1) + '.');
 console.log('Free pool: ' + freeItems.length + ' items (' + survivingSC + ' single-select, ' + survivingMR + ' MR surviving the exclusion).');
 
