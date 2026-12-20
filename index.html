@@ -1096,25 +1096,23 @@ html{-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:1
           <p class="sq-explanation">Tool results are fed back to Claude, so an error the model can actually read is what keeps the loop recoverable. A rate limit is worth waiting out; an item that does not exist never will be, and the agent can only tell those apart if the tool says which it is. A server-side log records the failure for operators and returns nothing the agent can act on. A raw exception dump beside the <code>isError</code> flag says something failed without saying what kind of failure it was or whether a retry has any chance. Retrying on a fixed interval until it succeeds never terminates on a missing item and hammers a rate-limited API.</p>
         </div>
       </div>
-      <div class="sq-card reveal" data-select="2">
+      <div class="sq-card reveal">
         <span class="sq-domain">Prompt Engineering &amp; Structured Output (20%)</span>
-        <span class="sq-format">Multiple response &middot; select two</span>
-        <p class="sq-question">A review prompt sets out in prose the four fields every finding must carry, and the model still returns findings that drop a field and change shape between runs. Which two changes address that most directly?</p>
+        <p class="sq-question">A support pipeline extracts a structured case record from each incoming ticket, and the returns policy is applied automatically from the purchase date the record carries. Many tickets never state a purchase date. Every field in the schema is required, and the model supplies a plausible date when the ticket is silent, placing some cases inside the returns window and others outside it. What is the correct fix?</p>
         <ul class="sq-options">
-        <li onclick="selectSampleAnswer(this)"><span class="opt-label">A</span><span class="opt-text">Restate the four field names a second time immediately before the diff, so the requirement is the last thing the model reads before it generates</span></li>
-        <li class="sq-correct" onclick="selectSampleAnswer(this)"><span class="opt-label">B</span><span class="opt-text">Add two or three worked examples that render a complete finding in the exact four-field shape the output is meant to take</span></li>
-        <li onclick="selectSampleAnswer(this)"><span class="opt-label">C</span><span class="opt-text">Describe each of the four fields at greater length, so the model is given a fuller specification of what each one should contain</span></li>
-        <li class="sq-correct" onclick="selectSampleAnswer(this)"><span class="opt-label">D</span><span class="opt-text">Define the finding as a JSON schema on an extraction tool and read the findings out of the <code>tool_use</code> response rather than out of prose</span></li>
-        <li onclick="selectSampleAnswer(this)"><span class="opt-label">E</span><span class="opt-text">Move the four field names into the system prompt, leaving the diff and the instruction to review it in the user turn</span></li>
+        <li onclick="selectSampleAnswer(this)"><span class="opt-label">A</span><span class="opt-text">Add a validation step that checks the extracted purchase date against the order record and rejects the record when the two disagree</span></li>
+        <li onclick="selectSampleAnswer(this)"><span class="opt-label">B</span><span class="opt-text">Change the purchase date to a free-text string so the model can record whatever the ticket says, including that no date was given</span></li>
+        <li class="sq-correct" onclick="selectSampleAnswer(this)"><span class="opt-label">C</span><span class="opt-text">Make the purchase date field optional and nullable, and define null as the signal that the ticket did not state a date</span></li>
+        <li onclick="selectSampleAnswer(this)"><span class="opt-label">D</span><span class="opt-text">Route any case record whose purchase date falls near the edge of the returns window to a human reviewer before the policy is applied</span></li>
         </ul>
-        <p class="sq-mr-note" aria-live="polite">Select two answers</p>
+        <p class="sq-mr-note" aria-live="polite">Select one answer</p>
         <button class="sq-toggle" onclick="toggleSampleQ(this)" aria-expanded="false">
           <span class="sq-toggle-text">Show answer</span>
           <span class="sq-toggle-arrow" aria-hidden="true">&#x25BE;</span>
         </button>
         <div class="sq-answer" aria-hidden="true">
-          <div class="sq-answer-label">&#x2713;&nbsp;Correct: B and D</div>
-          <p class="sq-explanation">Two independent mechanisms are at work and the prompt is using neither. Worked examples demonstrate the shape rather than describing it, which is what the guide names as the most effective route to consistently formatted output, and a model that has seen a finding rendered correctly reproduces its shape far more reliably than one that has only read about it. A JSON schema attached to a tool removes the question from prose altogether: the guide names tool use with a schema as the most reliable approach for structured output, and with strict tool use (strict: true on the tool) a field the schema requires cannot be dropped. The three wrong answers all leave the output governed by prose. Repeating the field names moves an instruction without changing its kind. Describing the fields at greater length is more of exactly what has already failed. Moving the names into the system prompt changes where the specification sits rather than how the model is shown to satisfy it.</p>
+          <div class="sq-answer-label">&#x2713;&nbsp;Correct: C</div>
+          <p class="sq-explanation">A required field pressures the model to produce a value where the source contains none, and here the invented value is not merely inaccurate data sitting in a record, it is the input a policy decision runs on. Making the field nullable and defining null as the absence signal removes the pressure and lets the pipeline see that the ticket was silent, which is the condition the policy step actually needs to branch on. Checking the extracted date against the order record is real validation work, but it repairs the output after fabrication has already happened and only catches cases where an order record exists to disagree with. Free text keeps a value flowing while removing the contract that makes the field usable downstream, so the policy step is left parsing prose. Routing edge cases to a human reviewer is a sound way to spend limited review capacity, and it addresses uncertainty about a date that was genuinely extracted rather than a date that was never in the ticket at all.</p>
         </div>
       </div>
     </div>
