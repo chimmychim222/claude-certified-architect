@@ -706,11 +706,11 @@ const faqPageQA = [
   },
   {
     q: 'How many questions are on the CCA Foundations exam, and how long do I have?',
-    a: 'The CCA Foundations exam consists of 60 scenario-based items, delivered as a proctored online exam with a 120-minute time limit. Items are multiple-choice and multiple-response — each item states how many responses to select.'
+    a: 'The CCA Foundations exam consists of 60 scenario-based items, delivered as a proctored online exam with a 120-minute time limit. The exam guide gives the item format as scenario-based multiple-choice items.'
   },
   {
     q: 'What types of questions appear on the CCA Foundations exam?',
-    a: "All questions are scenario-based and come in two formats: multiple-choice (select one response) and multiple-response (select more than one) — each item states how many responses to select. You're placed in a realistic situation and must choose the best architectural decision. There are no simple definition or recall questions, which is why hands-on practice matters more than memorizing terminology."
+    a: "The exam guide gives the item format as scenario-based multiple-choice items. You're placed in a realistic situation and must choose the best architectural decision. There are no simple definition or recall questions, which is why hands-on practice matters more than memorizing terminology."
   },
   {
     q: 'What is the passing score for the CCA Foundations exam?',
@@ -754,7 +754,7 @@ const faqPageQA = [
   },
   {
     q: 'What does the CCA Practice Platform include?',
-    a: 'The platform covers both Foundations exams: a CCDV-F bank of 500 questions across the eight Developer domains, and, for the CCAR-F exam, 500 scenario-based practice questions across all five exam domains — multiple-choice and multiple-response, matching the mixed format described in the official exam guide — full-length 120-minute timed exam simulations, a free 10-question diagnostic quiz that estimates your readiness against the 720/1,000 passing standard, and a complete exam guide covering format, domain weights, and study strategy.'
+    a: 'The platform covers both Foundations exams: a CCDV-F bank of 500 questions across the eight Developer domains, and, for the CCAR-F exam, 500 scenario-based practice questions across all five exam domains, full-length 120-minute timed exam simulations, a free 10-question diagnostic quiz that estimates your readiness against the 720/1,000 passing standard, and a complete exam guide covering format, domain weights, and study strategy.'
   },
   {
     q: "Aren't these questions just AI-generated? Why pay when I could generate my own?",
